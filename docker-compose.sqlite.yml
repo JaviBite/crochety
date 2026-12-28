@@ -1,0 +1,17 @@
+# Variante doméstica de un solo contenedor. No usa los volúmenes de Postgres.
+name: crochety-sqlite
+
+services:
+  app:
+    build:
+      context: .
+      target: sqlite
+    restart: unless-stopped
+    env_file: deploy/sqlite.env
+    ports:
+      - "3000:3000"
+    volumes:
+      - data:/data
+
+volumes:
+  data:

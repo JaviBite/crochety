@@ -27,6 +27,7 @@ export function PhotoChip({
     <div className={cn("relative", className)}>
       <AssetImage
         src={src}
+        displaySize={80}
         alt=""
         className={cn(size, "rounded-lg border object-cover")}
       />

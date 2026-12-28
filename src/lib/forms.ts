@@ -78,6 +78,11 @@ const orderFormSchema = z.object({
   // Quién cobra; null = el asignado (fallback en servidor).
   collectedById: z.string().nullable(),
   patternId: z.string().nullable(),
+  extraAssignments: z.array(z.object({
+    position: z.number().int().positive(),
+    patternId: z.string().nullable(),
+    assignedToId: z.string().nullable(),
+  })),
   dueDate: z.date().nullable(),
   isPublic: z.boolean(),
 });
@@ -126,7 +131,21 @@ export type OrderInput = Omit<z.infer<typeof orderFormSchema>, "priceEur"> & {
 };
 
 export function parseOrderForm(formData: FormData): ParseResult<OrderInput> {
+  // Ambos combobox siempre envían su input, también cuando está vacío.
+  // El primer par conserva los campos y el cobrador implícito de Order.
+  const patterns = formData.getAll("patternId");
+  const people = formData.getAll("assignedToId");
+  if (Math.max(patterns.length, people.length) > 1 && patterns.length !== people.length) {
+    return { ok: false, error: "invalidAssignments" };
+  }
+  const extraAssignments = patterns.slice(1).map((value, i) => ({
+    position: i + 1,
+    patternId: optId(value),
+    assignedToId: optId(people[i + 1]),
+  })).filter((line) => line.patternId || line.assignedToId);
+
   const parsed = orderFormSchema.safeParse({
+    extraAssignments,
     name: str(formData.get("name")),
     description: opt(formData.get("description")),
     quantity: str(formData.get("quantity")) || "1",

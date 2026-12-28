@@ -1,7 +1,6 @@
 import path from "node:path";
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { EXT_TO_MIME } from "@/lib/files";
+import { EXT_TO_MIME, isValidUploadPath } from "@/lib/files";
 import { readUpload } from "@/lib/files.server";
 
 export const runtime = "nodejs";
@@ -23,7 +22,7 @@ export async function GET(
 
   const ext = path.extname(relPath).toLowerCase();
   const mime = EXT_TO_MIME[ext];
-  if (!mime) {
+  if (!mime || segments.length !== 2 || !isValidUploadPath(relPath)) {
     return NextResponse.json({ error: "No encontrado" }, { status: 404 });
   }
 
@@ -34,6 +33,8 @@ export async function GET(
     segments[0] === "expenses" ||
     (segments[0] === "patterns" && !mime.startsWith("image/"));
   if (isPrivate) {
+    // El camino público no necesita inicializar Auth.js ni el cliente de BD.
+    const { auth } = await import("@/lib/auth");
     const session = await auth();
     if (!session?.user) {
       return NextResponse.json({ error: "No autorizado" }, { status: 401 });
@@ -52,6 +53,9 @@ export async function GET(
   return new Response(content, {
     headers: {
       "Content-Type": mime,
+      "X-Content-Type-Options": "nosniff",
+      // El HTML guardado es un documento de origen, nunca una página de la app.
+      ...(mime === "text/html" ? { "Content-Disposition": "attachment" } : {}),
       "Cache-Control": isPrivate
         ? "private, max-age=31536000, immutable"
         : "public, max-age=31536000, s-maxage=31536000, immutable",

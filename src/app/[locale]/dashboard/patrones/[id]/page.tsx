@@ -13,6 +13,7 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AssetImage } from "@/components/asset-image";
 import { assetUrl } from "@/lib/assets";
+import { PatternImages } from "@/components/dashboard/pattern-images";
 import { TagChips } from "@/components/dashboard/tag-filter";
 import { EmptyState } from "@/components/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -67,11 +68,8 @@ export default async function PatternDetailPage({
   if (!pattern) notFound();
 
   const standardized = parseStandardizedContent(pattern.standardizedContent);
-  const hasSource = Boolean(
-    pattern.filePath ||
-      pattern.externalUrl ||
-      parseImagePaths(pattern.imagePaths).length,
-  );
+  const images = parseImagePaths(pattern.imagePaths);
+  const hasSource = Boolean(pattern.filePath || pattern.externalUrl || images.length);
   const aiStatus = pattern.aiStatus as PatternAiStatus;
   // En MULTIPLE el JSON guardado es la lista completa de detectados: se muestra
   // la revisión para que el usuario elija (human-in-the-loop).
@@ -93,6 +91,7 @@ export default async function PatternDetailPage({
       {/* Cabecera */}
       <div className="flex flex-wrap items-start gap-4">
         <AssetImage
+          displaySize={96}
           src={pattern.coverImagePath ? assetUrl(pattern.coverImagePath) : null}
           alt={pattern.title}
           fallbackIcon={<ScrollText className="size-8" />}
@@ -128,6 +127,11 @@ export default async function PatternDetailPage({
                 {t("viewLink")}
               </a>
             )}
+            <PatternImages
+              paths={images}
+              title={pattern.title}
+              className="flex items-center gap-1 transition-colors hover:text-foreground"
+            />
             {!hasSource && <span className="text-xs">{t("noSource")}</span>}
           </div>
           <TagChips tags={pattern.tags} basePath={BASE_PATH} />

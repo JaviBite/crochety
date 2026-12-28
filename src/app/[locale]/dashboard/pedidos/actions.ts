@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import { isValidUploadPath } from "@/lib/files";
@@ -55,7 +55,7 @@ export async function createOrder(
 
   const photoPath = readPhotoPath(formData);
 
-  const { materials, ...data } = parsed.data;
+  const { materials, extraAssignments, ...data } = parsed.data;
   try {
     await prisma.order.create({
       data: {
@@ -63,13 +63,14 @@ export async function createOrder(
         photos: photoPath
           ? { create: { path: photoPath, isCover: true } }
           : undefined,
+        extraAssignments: { create: extraAssignments },
         materials: materials.length ? { create: materials } : undefined,
       },
     });
   } catch (error) {
-    // Un material seleccionado pudo borrarse entre abrir el form y guardar.
+    // Una referencia pudo borrarse entre abrir el formulario y guardar.
     if (isForeignKeyViolation(error)) {
-      return { error: "Alguno de los materiales ya no existe" };
+      return { error: (await getTranslations("Orders"))("missingReference") };
     }
     throw error;
   }
@@ -112,13 +113,14 @@ export async function updateOrder(
   const oldCoverPath =
     coverChanged && currentCoverPath ? currentCoverPath : null;
 
-  const { materials, ...data } = parsed.data;
+  const { materials, extraAssignments, ...data } = parsed.data;
   try {
     await prisma.order.update({
       where: { id },
       data: {
         ...data,
-        // Se reemplazan por completo las líneas de material del pedido.
+        // Sustitución atómica de las asignaciones y los materiales.
+        extraAssignments: { deleteMany: {}, create: extraAssignments },
         materials: { deleteMany: {}, create: materials },
         ...(coverChanged
           ? {
@@ -134,7 +136,7 @@ export async function updateOrder(
     });
   } catch (error) {
     if (isForeignKeyViolation(error)) {
-      return { error: "Alguno de los materiales ya no existe" };
+      return { error: (await getTranslations("Orders"))("missingReference") };
     }
     throw error;
   }
@@ -157,7 +159,7 @@ export async function deleteOrder(
     select: { path: true },
   });
 
-  // OrderPhoto y OrderMaterial se borran en cascada.
+  // OrderPhoto, OrderAssignment y OrderMaterial se borran en cascada.
   await prisma.order.delete({ where: { id } });
 
   for (const photo of photos) await deleteUpload(photo.path);

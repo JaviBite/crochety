@@ -16,6 +16,7 @@ model User {
   participates   Boolean   @default(true) // entra en el balance de gastos/beneficios
   createdAt      DateTime  @default(now())
   ordersAssigned Order[]   @relation("AssignedOrders")
+  extraAssignments OrderAssignment[]
   ordersCollected Order[]  @relation("CollectedOrders")
   expensesPaid   Expense[]
 }
@@ -48,11 +49,28 @@ model Order {
   collectedBy   User?   @relation("CollectedOrders", fields: [collectedById], references: [id])
   patternId    String?
   pattern      Pattern?        @relation(fields: [patternId], references: [id])
+  extraAssignments OrderAssignment[]
   dueDate      DateTime? // fecha de finalización prevista
   completedAt  DateTime?
   isPublic     Boolean         @default(false) // publicar en el portfolio público
   photos       OrderPhoto[]
   materials    OrderMaterial[]
+}
+
+// La primera pareja patrón/persona sigue en Order para mantener el cobro
+// por defecto y los pedidos existentes. Las demás conservan su orden.
+model OrderAssignment {
+  orderId      String
+  position     Int
+  patternId    String?
+  assignedToId String?
+  order        Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  pattern      Pattern? @relation(fields: [patternId], references: [id], onDelete: SetNull)
+  assignedTo   User?    @relation(fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  @@id([orderId, position])
+  @@index([assignedToId])
+  @@index([patternId])
 }
 
 model OrderPhoto {
@@ -160,5 +178,6 @@ model Pattern {
   autoSplit           Boolean  @default(false)
   createdAt           DateTime @default(now())
   orders              Order[]
+  extraAssignments    OrderAssignment[]
   tags                Tag[]    @relation("PatternTags")
 }

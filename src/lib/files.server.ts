@@ -2,7 +2,6 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { del, get, put } from "@vercel/blob";
 import {
   DOCUMENT_MIME_TO_EXT,
@@ -14,10 +13,12 @@ import {
   type UploadKind,
   UploadError,
 } from "./files";
+import { s3Request } from "./s3.server";
 
-// Almacenamiento de subidas con dos drivers tras el mismo contrato (en la BD
+// Almacenamiento de subidas con tres drivers tras el mismo contrato (en la BD
 // se persiste siempre el pathname relativo, p. ej. "orders/ckxyz.jpg"):
 // - Vercel Blob cuando hay BLOB_READ_WRITE_TOKEN (producción/previews).
+// - S3 compatible si hay S3_ENDPOINT y no hay token de Vercel.
 // - Disco local (UPLOAD_DIR, ./uploads por defecto) sin token: desarrollo
 //   offline sin depender de servicios de Vercel.
 
@@ -30,7 +31,9 @@ function hasBlobToken(): boolean {
 // con el modo real. Se asume "public" y, si el store contesta que es del otro
 // tipo, se cambia y se memoriza para el resto del proceso. Da igual el modo:
 // el cliente solo ve /api/files, que aplica el control de acceso fino.
-let blobAccess: "public" | "private" = "public";
+type BlobAccess = "public" | "private";
+let blobAccess: BlobAccess | undefined;
+let accessProbe: Promise<BlobAccess> | undefined;
 
 function isWrongAccessError(error: unknown): boolean {
   return (
@@ -40,43 +43,42 @@ function isWrongAccessError(error: unknown): boolean {
 }
 
 async function withStoreAccess<T>(
-  operation: (access: "public" | "private") => Promise<T>,
+  operation: (access: BlobAccess) => Promise<T>,
 ): Promise<T> {
+  // Cada llamada reintenta según SU primer intento, aunque haya otras en vuelo.
+  let access = blobAccess ?? "public";
+  let result: T;
   try {
-    return await operation(blobAccess);
+    result = await operation(access);
   } catch (error) {
     if (!isWrongAccessError(error)) throw error;
-    blobAccess = blobAccess === "public" ? "private" : "public";
-    return operation(blobAccess);
+    access = access === "public" ? "private" : "public";
+    result = await operation(access);
   }
+  blobAccess = access;
+  return result;
 }
 
-/**
- * Modo real del store (público/privado), detectado una vez por proceso y
- * memorizado en `blobAccess`. Lo consume la subida directa desde el cliente,
- * que debe declarar el mismo modo en la petición PUT a Blob. La sonda usa
- * put() porque es la operación que SÍ valida el modo: get() de un pathname
- * inexistente responde "no encontrado" con cualquier modo (público incluido
- * en stores privados) y no sirve para detectar.
- */
-export async function getBlobAccess(): Promise<"public" | "private"> {
+/** Solo hace falta sondear para la subida directa si aún no hubo lecturas
+ * o escrituras correctas. Las subidas en paralelo comparten la misma sonda. */
+export async function getBlobAccess(): Promise<BlobAccess> {
   if (!hasBlobToken()) return "public";
-  try {
-    await withStoreAccess(async (access) => {
-      const path = `_probe_${randomUUID()}.txt`;
-      await put(path, "probe", { access, addRandomSuffix: false });
-      await del(path);
-      return null;
-    });
-  } catch {
-    // Fallo puntual de red con el modo correcto: se devuelve el cacheado.
-  }
-  return blobAccess;
+  if (blobAccess) return blobAccess;
+  accessProbe ??= withStoreAccess(async (access) => {
+    const path = `_probe_${randomUUID()}.txt`;
+    await put(path, "probe", { access, addRandomSuffix: false });
+    await del(path);
+    return access;
+  })
+    .catch((): BlobAccess => blobAccess ?? "public")
+    .finally(() => { accessProbe = undefined; });
+  return accessProbe;
 }
 
-// Se resuelve por llamada (no al importar) para poder cambiarla en tests.
-function uploadRoot(): string {
-  return path.resolve(process.env.UPLOAD_DIR ?? "./uploads");
+// Solo recibe rutas relativas generadas o validadas. El volumen se monta
+// en ejecución, por lo que Turbopack no debe rastrear sus ficheros.
+function diskPath(relPath: string): string {
+  return `${process.env.UPLOAD_DIR || "./uploads"}/${relPath}`;
 }
 
 /**
@@ -113,7 +115,7 @@ export async function saveUpload(kind: UploadKind, file: File): Promise<string> 
   }
 
   const ext = isImage ? IMAGE_MIME_TO_EXT[mime] : DOCUMENT_MIME_TO_EXT[mime];
-  const relPath = path.posix.join(kind, `${randomUUID()}${ext}`);
+  const relPath = `${kind}/${randomUUID()}${ext}`;
 
   if (hasBlobToken()) {
     // El UUID ya hace la URL del blob no adivinable; el control de acceso fino
@@ -127,10 +129,11 @@ export async function saveUpload(kind: UploadKind, file: File): Promise<string> 
         cacheControlMaxAge: 31536000,
       }),
     );
+  } else if (process.env.S3_ENDPOINT) {
+    await s3Request("PUT", relPath, { file, mime });
   } else {
-    const absPath = path.join(uploadRoot(), relPath);
-    await mkdir(path.dirname(absPath), { recursive: true });
-    await writeFile(absPath, Buffer.from(await file.arrayBuffer()));
+    await mkdir(diskPath(kind), { recursive: true });
+    await writeFile(diskPath(relPath), Buffer.from(await file.arrayBuffer()));
   }
 
   return relPath;
@@ -146,14 +149,30 @@ export async function readUpload(
   if (!isValidUploadPath(relPath)) return null;
 
   if (hasBlobToken()) {
-    // get() acepta el pathname directamente (con el token): una sola llamada
-    // y funciona igual en stores públicos y privados.
-    const result = await withStoreAccess((access) => get(relPath, { access }));
+    // get() usa hosts distintos según el modo. En un arranque en frío un
+    // store privado puede devolver 404 en el host público, sin el error
+    // explícito de put(). Solo una lectura correcta confirma el modo.
+    const knownAccess = blobAccess;
+    let access: BlobAccess = knownAccess ?? "public";
+    let result;
+    try {
+      result = await get(relPath, { access });
+    } catch (error) {
+      if (knownAccess || !isWrongAccessError(error)) throw error;
+    }
+    if (!result && !knownAccess) {
+      access = "private";
+      result = await get(relPath, { access });
+    }
+    if (result) blobAccess = access;
     return result?.stream ?? null;
   }
 
+  if (process.env.S3_ENDPOINT) return s3Request("GET", relPath);
+
   try {
-    return new Uint8Array(await readFile(path.join(uploadRoot(), relPath)));
+    const bytes = await readFile(/* turbopackIgnore: true */ diskPath(relPath));
+    return new Uint8Array(bytes);
   } catch {
     return null;
   }
@@ -172,8 +191,10 @@ export async function deleteUpload(
     if (hasBlobToken()) {
       // del() acepta el pathname y es idempotente (borrar algo ausente no falla).
       await del(relPath);
+    } else if (process.env.S3_ENDPOINT) {
+      await s3Request("DELETE", relPath);
     } else {
-      await unlink(path.join(uploadRoot(), relPath));
+      await unlink(diskPath(relPath));
     }
   } catch {
     // fichero ausente o fallo puntual del almacenamiento: no es un error fatal

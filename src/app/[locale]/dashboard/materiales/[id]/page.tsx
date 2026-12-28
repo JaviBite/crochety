@@ -96,6 +96,7 @@ export default async function MaterialDetailPage({ params }: { params: Promise<{
           <CardContent>
             {material.photoPath ? (
               <AssetImage
+                displaySize="(min-width: 1024px) 480px, 100vw"
                 src={assetUrl(material.photoPath)}
                 alt={material.name}
                 className="w-full rounded-xl border object-cover"

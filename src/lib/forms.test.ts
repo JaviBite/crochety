@@ -564,3 +564,28 @@ describe("parseSettingsForm", () => {
     ).toBe(false);
   });
 });
+
+describe("asignaciones de pedido", () => {
+  it("mantiene la primera persona como cobradora implícita y las parejas en orden", () => {
+    const form = fd({ name: "Pareja", patternId: "p1", assignedToId: "ana" });
+    for (const [pattern, person] of [["p2", "bea"], ["p1", ""], ["", ""]]) {
+      form.append("patternId", pattern);
+      form.append("assignedToId", person);
+    }
+    expect(parseOrderForm(form)).toMatchObject({
+      ok: true, data: {
+        patternId: "p1", assignedToId: "ana", collectedById: null,
+        extraAssignments: [
+          { position: 1, patternId: "p2", assignedToId: "bea" },
+          { position: 2, patternId: "p1", assignedToId: null },
+        ],
+      },
+    });
+  });
+
+  it("rechaza parejas incompletas en vez de desplazar asignaciones", () => {
+    const form = fd({ name: "Pareja", patternId: "p1" });
+    form.append("patternId", "p2");
+    expect(parseOrderForm(form).ok).toBe(false);
+  });
+});

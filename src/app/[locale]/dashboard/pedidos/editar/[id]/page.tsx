@@ -14,6 +14,10 @@ export default async function EditOrderPage({
     prisma.order.findUnique({
       where: { id },
       include: {
+        extraAssignments: {
+          orderBy: { position: "asc" },
+          select: { patternId: true, assignedToId: true },
+        },
         photos: { where: { isCover: true }, take: 1, select: { path: true } },
         materials: { select: { materialId: true, quantity: true } },
       },
@@ -62,6 +66,7 @@ export default async function EditOrderPage({
           assignedToId: order.assignedToId,
           collectedById: order.collectedById,
           patternId: order.patternId,
+          extraAssignments: order.extraAssignments,
           dueDate: order.dueDate,
           isPublic: order.isPublic,
           coverPhotoPath: order.photos[0]?.path ?? null,

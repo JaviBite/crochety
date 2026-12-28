@@ -5,6 +5,7 @@ import {
 import {
   EXT_TO_MIME,
   IMAGE_MIME_TO_EXT,
+  isValidUploadPath,
 } from "@/lib/files";
 
 // ---------------------------------------------------------------------------
@@ -26,7 +27,12 @@ export function parseImagePaths(raw: string | null | undefined): string[] {
   try {
     const parsed: unknown = JSON.parse(raw);
     return Array.isArray(parsed)
-      ? parsed.filter((p): p is string => typeof p === "string")
+      ? parsed.filter((p): p is string =>
+          typeof p === "string" &&
+          p.startsWith("patterns/") &&
+          isValidUploadPath(p) &&
+          EXT_TO_MIME[p.slice(p.lastIndexOf("."))]?.startsWith("image/"),
+        )
       : [];
   } catch {
     return [];

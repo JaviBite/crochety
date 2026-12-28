@@ -251,10 +251,7 @@
 }
 
 /* ---------------------------------------------------------------------------
-   Animaciones de contenido: aparición al hacer scroll (.reveal / .reveal-
-   visible, gestionado por <Reveal>). El estado inicial oculto solo aplica con
-   JS activo (html.js, script inline del layout) para no ocultar contenido
-   sin JS; con prefers-reduced-motion se muestra directamente.
+   Animación de aparición solo para elementos fuera de la primera pantalla.
 --------------------------------------------------------------------------- */
 @keyframes fade-up {
   from {
@@ -276,10 +273,10 @@
   }
 }
 
-html.js .reveal {
+.reveal-pending {
   opacity: 0;
 }
-html.js .reveal-visible {
+.reveal-visible {
   opacity: 1;
   animation: fade-up 0.5s ease-out both;
 }
@@ -351,8 +348,8 @@ html.js .reveal-visible {
   .cozy-card:focus-within {
     transform: none;
   }
-  html.js .reveal,
-  html.js .reveal-visible {
+  .reveal-pending,
+  .reveal-visible {
     opacity: 1;
     animation: none;
   }

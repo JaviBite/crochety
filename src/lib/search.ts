@@ -131,3 +131,11 @@ export function sortByColorSimilarity<T extends { colorHex: string | null | unde
     return leftDistance - rightDistance;
   });
 }
+
+// SQLite ya usa LIKE sin distinguir mayúsculas ASCII y su cliente de
+// Prisma no admite el parámetro mode de Postgres.
+export function textContains(contains: string) {
+  return process.env.DATABASE_URL?.startsWith("file:")
+    ? { contains }
+    : { contains, mode: "insensitive" as const };
+}

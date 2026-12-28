@@ -40,6 +40,36 @@ COPY package.json prisma.config.ts ./
 COPY prisma ./prisma
 CMD ["sh", "-c", "npx prisma migrate deploy && npx prisma db seed"]
 
+# --- sqlite (docker compose -f docker-compose.sqlite.yml) -----------------
+# El esquema se deriva del mismo modelo. No aplicar el SQL de Postgres aquí.
+FROM deps AS sqlite-builder
+COPY . .
+ENV DOCKER_BUILD=1 \
+    DATABASE_URL="file:/tmp/build.db" \
+    AUTH_SECRET="dummy-secret-solo-para-build"
+RUN sed -i 's/provider = "postgresql"/provider = "sqlite"/' prisma/schema.prisma \
+    && npm run postinstall && npm run build
+
+FROM base AS sqlite
+ENV NODE_ENV=production \
+    HOSTNAME=0.0.0.0 \
+    PORT=3000 \
+    DATABASE_URL="file:/data/crochety.db" \
+    UPLOAD_DIR=/data/uploads
+RUN mkdir -p /data/uploads && chown -R node:node /data
+# db push y el seed necesitan el CLI de Prisma y tsx en cada arranque.
+COPY --from=sqlite-builder /app/node_modules ./node_modules
+COPY --from=sqlite-builder /app/prisma ./prisma
+COPY --from=sqlite-builder /app/prisma.config.ts ./
+COPY --from=sqlite-builder /app/src/generated ./src/generated
+COPY --from=sqlite-builder --chown=node:node /app/.next/standalone ./
+COPY --from=sqlite-builder --chown=node:node /app/.next/static ./.next/static
+COPY --from=sqlite-builder --chown=node:node /app/public ./public
+USER node
+EXPOSE 3000
+# Sin --accept-data-loss: detener el arranque ante cambios destructivos.
+CMD ["sh", "-c", "./node_modules/.bin/prisma db push && npm run db:seed && exec node server.js"]
+
 # --- runner -------------------------------------------------------------
 FROM base AS runner
 ENV NODE_ENV=production \

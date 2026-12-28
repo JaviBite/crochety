@@ -9,7 +9,30 @@ const nextConfig: NextConfig = {
   ...(process.env.DOCKER_BUILD === "1" ? { output: "standalone" as const } : {}),
   // Módulo nativo (binarios .node) usado por unpdf para rasterizar PDFs
   // escaneados: no debe empaquetarse, se carga externo en el servidor.
-  serverExternalPackages: ["@napi-rs/canvas"],
+  serverExternalPackages: ["@napi-rs/canvas", "@prisma/adapter-libsql"],
+  // El cliente PostgreSQL no usa los binarios nativos de SQLite. Evitar
+  // incluirlos en cada función de Vercel al rastrear el adaptador común.
+  outputFileTracingExcludes: process.env.DATABASE_URL?.startsWith("file:")
+    ? {}
+    : {
+        "/*": [
+          "./node_modules/@libsql/**/*",
+          "./node_modules/libsql/**/*",
+          "./node_modules/@prisma/adapter-libsql/**/*",
+        ],
+      },
+  images: {
+    // Solo fotos públicas e inmutables. Nunca mandar al optimizador un
+    // documento, una foto de gasto o una URL con parámetros.
+    localPatterns: ["orders", "patterns", "materials"].flatMap((kind) =>
+      ["jpg", "jpeg", "png", "webp"].map((ext) => ({
+        pathname: `/api/files/${kind}/*.${ext}`,
+        search: "",
+      })),
+    ),
+    deviceSizes: [320, 480, 640, 960, 1280, 1920],
+    imageSizes: [48, 96, 192, 256],
+  },
   experimental: {
     serverActions: {
       // Fotos (materiales/pedidos) e imágenes del extractor IA viajan en la

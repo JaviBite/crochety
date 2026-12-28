@@ -19,7 +19,7 @@ import { Link } from "@/i18n/navigation";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatCents } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
-import { colorFromParam, normalizeSearch, sortByColorSimilarity } from "@/lib/search";
+import { colorFromParam, normalizeSearch, sortByColorSimilarity, textContains } from "@/lib/search";
 import { parseView, viewCookieName } from "@/lib/view";
 import { deleteMaterial } from "./actions";
 
@@ -45,12 +45,12 @@ export default async function MaterialsPage({
   if (search) {
     filters.push({
       OR: [
-        { name: { contains: search, mode: "insensitive" } },
-        { brand: { contains: search, mode: "insensitive" } },
-        { location: { contains: search, mode: "insensitive" } },
-        { fiberType: { contains: search, mode: "insensitive" } },
+        { name: textContains(search) },
+        { brand: textContains(search) },
+        { location: textContains(search) },
+        { fiberType: textContains(search) },
         // La búsqueda también mira las etiquetas (además del filtro ?tag=).
-        { tags: { some: { name: { contains: search, mode: "insensitive" } } } },
+        { tags: { some: { name: textContains(search) } } },
       ],
     });
   }
@@ -152,6 +152,7 @@ export default async function MaterialsPage({
           {materialsBySimilarity.map((material) => (
             <div key={material.id} className="flex items-center gap-3 p-3">
               <AssetImage
+                displaySize={48}
                 src={material.photoPath ? assetUrl(material.photoPath) : null}
                 alt={material.name}
                 fallbackColor={material.colorHex}

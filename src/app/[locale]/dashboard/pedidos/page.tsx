@@ -24,9 +24,9 @@ import { Link } from "@/i18n/navigation";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatCents } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
-import { normalizeSearch } from "@/lib/search";
+import { normalizeSearch, textContains } from "@/lib/search";
 import { parseView, viewCookieName } from "@/lib/view";
-import { isOrderOverdue } from "@/lib/orders";
+import { assignedNames, isOrderOverdue, patternCover } from "@/lib/orders";
 import { cn } from "@/lib/utils";
 import { ORDER_STATUSES } from "@/lib/validations";
 import { deleteOrder } from "./actions";
@@ -38,8 +38,9 @@ const SECTION = "pedidos";
 function orderCover(order: {
   photos: { path: string }[];
   pattern: { coverImagePath: string | null } | null;
+  extraAssignments: { pattern: { coverImagePath: string | null } | null }[];
 }): string | null {
-  return order.photos[0]?.path ?? order.pattern?.coverImagePath ?? null;
+  return order.photos[0]?.path ?? patternCover(order);
 }
 
 export default async function OrdersPage({
@@ -63,9 +64,9 @@ export default async function OrdersPage({
   if (search) {
     filters.push({
       OR: [
-        { name: { contains: search, mode: "insensitive" } },
-        { description: { contains: search, mode: "insensitive" } },
-        { customer: { contains: search, mode: "insensitive" } },
+        { name: textContains(search) },
+        { description: textContains(search) },
+        { customer: textContains(search) },
       ],
     });
   }
@@ -73,7 +74,14 @@ export default async function OrdersPage({
   if (status && (ORDER_STATUSES as readonly string[]).includes(status)) {
     filters.push({ status });
   }
-  if (assigned) filters.push({ assignedToId: assigned });
+  if (assigned) {
+    filters.push({
+      OR: [
+        { assignedToId: assigned },
+        { extraAssignments: { some: { assignedToId: assigned } } },
+      ],
+    });
+  }
   const where = filters.length > 0 ? { AND: filters } : undefined;
 
   const orderBy: Prisma.OrderOrderByWithRelationInput[] =
@@ -95,7 +103,14 @@ export default async function OrdersPage({
       take: visibleCount + 1,
       include: {
         assignedTo: { select: { name: true } },
-        photos: { where: { isCover: true }, take: 1 },
+        extraAssignments: {
+          orderBy: { position: "asc" },
+          select: {
+            assignedTo: { select: { name: true } },
+            pattern: { select: { coverImagePath: true } },
+          },
+        },
+        photos: { where: { isCover: true }, take: 1, select: { path: true } },
         pattern: { select: { coverImagePath: true } },
       },
     }),
@@ -173,6 +188,7 @@ export default async function OrdersPage({
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-3">
                           <AssetImage
+                            displaySize={36}
                             src={cover ? assetUrl(cover) : null}
                             alt=""
                             fallbackIcon={<Package className="size-4" />}
@@ -197,7 +213,7 @@ export default async function OrdersPage({
                       <TableCell className="text-right tabular-nums">
                         {formatCents(order.priceCents, locale)}
                       </TableCell>
-                      <TableCell>{order.assignedTo?.name ?? "—"}</TableCell>
+                      <TableCell>{assignedNames(order) ?? "—"}</TableCell>
                       <TableCell
                         className={cn(
                           "whitespace-nowrap",
@@ -234,7 +250,7 @@ export default async function OrdersPage({
                   status: order.status,
                   quantity: order.quantity,
                   priceCents: order.priceCents,
-                  assignedToName: order.assignedTo?.name ?? null,
+                  assignedToName: assignedNames(order),
                   dueDate: order.dueDate,
                   coverPath: orderCover(order),
                   overdue: isOrderOverdue(order),
@@ -256,7 +272,7 @@ export default async function OrdersPage({
                 status: order.status,
                 quantity: order.quantity,
                 priceCents: order.priceCents,
-                assignedToName: order.assignedTo?.name ?? null,
+                assignedToName: assignedNames(order),
                 dueDate: order.dueDate,
                 coverPath: orderCover(order),
                 overdue: isOrderOverdue(order),

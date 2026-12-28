@@ -1,4 +1,4 @@
-import { PrismaPg } from "@prisma/adapter-pg";
+import { createAdapter } from "../../prisma/adapter";
 import { PrismaClient } from "@/generated/prisma/client";
 
 // Singleton: evita agotar conexiones/instancias con el hot-reload de Next.js.
@@ -6,9 +6,7 @@ import { PrismaClient } from "@/generated/prisma/client";
 const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
 
 function createClient() {
-  const adapter = new PrismaPg({
-    connectionString: process.env.DATABASE_URL,
-  });
+  const adapter = createAdapter(process.env.DATABASE_URL);
   return new PrismaClient({ adapter });
 }
 

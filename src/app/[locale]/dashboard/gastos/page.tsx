@@ -19,7 +19,7 @@ import { Link } from "@/i18n/navigation";
 import type { Prisma } from "@/generated/prisma/client";
 import { formatCents } from "@/lib/money";
 import { prisma } from "@/lib/prisma";
-import { normalizeSearch } from "@/lib/search";
+import { normalizeSearch, textContains } from "@/lib/search";
 import { deleteExpense } from "./actions";
 
 const BASE_PATH = "/dashboard/gastos";
@@ -44,9 +44,9 @@ export default async function ExpensesPage({
   if (search) {
     filters.push({
       OR: [
-        { store: { contains: search, mode: "insensitive" } },
-        { notes: { contains: search, mode: "insensitive" } },
-        { items: { some: { item: { contains: search, mode: "insensitive" } } } },
+        { store: textContains(search) },
+        { notes: textContains(search) },
+        { items: { some: { item: textContains(search) } } },
       ],
     });
   }

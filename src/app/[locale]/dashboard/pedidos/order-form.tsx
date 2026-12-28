@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
 import { ComboboxField } from "@/components/form/combobox-field";
@@ -33,6 +34,7 @@ import {
 
 type Option = { id: string; name: string };
 type PatternOption = { id: string; title: string };
+type Assignment = { patternId: string | null; assignedToId: string | null };
 
 export type OrderFormValues = {
   id: string;
@@ -45,6 +47,7 @@ export type OrderFormValues = {
   assignedToId: string | null;
   collectedById: string | null;
   patternId: string | null;
+  extraAssignments: Assignment[];
   dueDate: Date | null;
   isPublic: boolean;
   coverPhotoPath: string | null;
@@ -76,6 +79,12 @@ export function OrderForm({
   const [priceEur, setPriceEur] = useState(
     order ? String(centsToEur(order.priceCents)) : "",
   );
+  const [name, setName] = useState(order?.name ?? "");
+  const [quantity, setQuantity] = useState(String(order?.quantity ?? 1));
+  const [lines, setLines] = useState<Assignment[]>([
+    { patternId: order?.patternId ?? null, assignedToId: order?.assignedToId ?? null },
+    ...(order?.extraAssignments ?? []),
+  ]);
   // Foto del pedido: pathname subido a /api/uploads ("" = sin foto).
   const [photoPath, setPhotoPath] = useState<string | null>(
     order?.coverPhotoPath ?? null,
@@ -92,7 +101,8 @@ export function OrderForm({
           name="name"
           required
           maxLength={200}
-          defaultValue={order?.name}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
         />
       </div>
 
@@ -118,7 +128,8 @@ export function OrderForm({
             type="number"
             min={1}
             step={1}
-            defaultValue={order?.quantity ?? 1}
+            value={quantity}
+            onChange={(event) => setQuantity(event.target.value)}
           />
         </div>
         <div className="space-y-2">
@@ -187,70 +198,6 @@ export function OrderForm({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="assignedToId">{t("fieldAssignedTo")}</Label>
-          <Select
-            name="assignedToId"
-            defaultValue={order?.assignedToId ?? NONE_VALUE}
-          >
-            <SelectTrigger id="assignedToId" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE_VALUE}>{tForms("none")}</SelectItem>
-              {users.map((user) => (
-                <SelectItem key={user.id} value={user.id}>
-                  {user.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="collectedById">{t("fieldCollectedBy")}</Label>
-          {/* Sin selección (centinela) el dinero lo cobra el asignado: el
-              parser guarda null y el servidor aplica el fallback. */}
-          <Select
-            name="collectedById"
-            defaultValue={order?.collectedById ?? NONE_VALUE}
-          >
-            <SelectTrigger id="collectedById" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NONE_VALUE}>
-                {t("collectedByDefault")}
-              </SelectItem>
-              {users.map((user) => (
-                <SelectItem key={user.id} value={user.id}>
-                  {user.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            {t("fieldCollectedByHint")}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-2">
-          <Label htmlFor="patternId">{t("fieldPattern")}</Label>
-          {/* Combobox buscable: con muchos patrones el select plano no da
-              abasto. Valor en input hidden ("" = ninguno, optId lo trata). */}
-          <ComboboxField
-            id="patternId"
-            name="patternId"
-            options={patterns.map((pattern) => ({
-              value: pattern.id,
-              label: pattern.title,
-            }))}
-            defaultValue={order?.patternId ?? ""}
-            placeholder={tForms("none")}
-            allowClear
-          />
-        </div>
-        <div className="space-y-2">
           <Label htmlFor="dueDate">
             {t("fieldDueDate")}{" "}
             <span className="text-muted-foreground">({tForms("optional")})</span>
@@ -264,9 +211,46 @@ export function OrderForm({
         </div>
       </div>
 
+      <OrderAssignmentsField lines={lines} setLines={setLines} users={users} patterns={patterns} />
+
+      <div className="space-y-2">
+        <Label htmlFor="collectedById">{t("fieldCollectedBy")}</Label>
+        {/* Sin selección (centinela) el dinero lo cobra el asignado: el
+            parser guarda null y el servidor aplica el fallback. */}
+        <Select
+          name="collectedById"
+          defaultValue={order?.collectedById ?? NONE_VALUE}
+        >
+          <SelectTrigger id="collectedById" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={NONE_VALUE}>
+              {t("collectedByDefault")}
+            </SelectItem>
+            {users.map((user) => (
+              <SelectItem key={user.id} value={user.id}>
+                {user.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          {t("fieldCollectedByHint")}
+        </p>
+      </div>
+
       <OrderMaterialsField
         materials={materials}
         initialLines={order?.materials}
+        estimateInput={{
+          name,
+          quantity: Number(quantity),
+          patterns: lines.flatMap(({ patternId }) => {
+            const pattern = patterns.find((item) => item.id === patternId);
+            return pattern ? [pattern.title] : [];
+          }),
+        }}
         onApplySuggested={(eur) => setPriceEur(eur.toFixed(2))}
       />
 
@@ -301,7 +285,7 @@ export function OrderForm({
 
       {state?.error && (
         <p role="alert" className="text-sm text-destructive">
-          {state.error}
+          {state.error === "invalidAssignments" ? t("invalidAssignments") : state.error}
         </p>
       )}
 
@@ -312,5 +296,82 @@ export function OrderForm({
         </Button>
       </FormFooter>
     </form>
+  );
+}
+
+function OrderAssignmentsField({
+  users, patterns, lines, setLines,
+}: {
+  users: Option[];
+  patterns: PatternOption[];
+  lines: Assignment[];
+  setLines: React.Dispatch<React.SetStateAction<Assignment[]>>;
+}) {
+  const t = useTranslations("Orders");
+  const tForms = useTranslations("Forms");
+  const patternOptions = patterns.map(({ id, title }) => ({ value: id, label: title }));
+  const people = users.map(({ id, name }) => ({ value: id, label: name }));
+
+  function update(index: number, patch: Partial<Assignment>) {
+    setLines((current) => current.map((line, i) => i === index ? { ...line, ...patch } : line));
+  }
+
+  return (
+    <fieldset className="min-w-0 space-y-3 rounded-xl border p-4">
+      <legend className="px-1 text-sm font-medium">{t("assignments")}</legend>
+      {lines.map((line, index) => {
+        const patternId = `patternId-${index}`;
+        const personId = `assignedToId-${index}`;
+        return (
+          <div key={index} className="flex items-end gap-2">
+            <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor={patternId}>{t("fieldPattern")}</Label>
+                <ComboboxField
+                  id={patternId}
+                  name="patternId"
+                  options={patternOptions}
+                  value={line.patternId ?? ""}
+                  onValueChange={(patternId) => update(index, { patternId })}
+                  placeholder={tForms("none")}
+                  allowClear
+                />
+              </div>
+              <div className="min-w-0 space-y-2">
+                <Label htmlFor={personId}>{t("fieldAssignedTo")}</Label>
+                <ComboboxField
+                  id={personId}
+                  name="assignedToId"
+                  options={people}
+                  value={line.assignedToId ?? ""}
+                  onValueChange={(assignedToId) => update(index, { assignedToId })}
+                  placeholder={tForms("none")}
+                  allowClear
+                />
+              </div>
+            </div>
+            {lines.length > 1 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("removeAssignment", { n: index + 1 })}
+                onClick={() => setLines(lines.filter((_, i) => i !== index))}
+              >
+                <X />
+              </Button>
+            )}
+          </div>
+        );
+      })}
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => setLines([...lines, { patternId: null, assignedToId: null }])}
+      >
+        <Plus /> {t("addAssignment")}
+      </Button>
+    </fieldset>
   );
 }

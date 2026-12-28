@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   colorDistanceHex,
   colorFromParam,
   colorToParam,
   hexToHsl,
   normalizeSearch,
+  textContains,
   sortByColorHue,
   sortByColorSimilarity,
 } from "./search";
@@ -108,4 +109,15 @@ describe("sortByColorHue", () => {
   it("dentro de la misma familia ordena por luminosidad", () => {
     expect(sortByColorHue(["#ff8080", "#ff0000"])).toEqual(["#ff0000", "#ff8080"]);
   });
+});
+
+it("usa el filtro de texto compatible con cada base de datos", () => {
+  try {
+    vi.stubEnv("DATABASE_URL", "postgresql://localhost/test");
+    expect(textContains("Rana")).toEqual({ contains: "Rana", mode: "insensitive" });
+    vi.stubEnv("DATABASE_URL", "file:/data/crochety.db");
+    expect(textContains("Rana")).toEqual({ contains: "Rana" });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

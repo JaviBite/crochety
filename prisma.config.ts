@@ -16,6 +16,6 @@ export default defineConfig({
   datasource: {
     // Solo la usa el CLI (migrate/seed/studio): conexión directa a Neon, sin
     // pgbouncer. El runtime usa el adapter pg con DATABASE_URL (pooled).
-    url: process.env["DATABASE_URL_UNPOOLED"] ?? process.env["DATABASE_URL"],
+    url: process.env["DATABASE_URL_UNPOOLED"] || process.env["DATABASE_URL"],
   },
 });

@@ -6,6 +6,7 @@ import {
   looksLikeBotChallenge,
   looksLikePatternText,
   pickCoverImage,
+  parseImagePaths,
 } from "./pattern-source";
 
 describe("looksLikeBotChallenge", () => {
@@ -179,5 +180,17 @@ describe("looksLikePatternText", () => {
       ),
     ).toBe(false);
     expect(looksLikePatternText("")).toBe(false);
+  });
+});
+
+describe("parseImagePaths", () => {
+  it("conserva el orden y solo acepta imágenes de patrones", () => {
+    const id = "123e4567-e89b-42d3-a456-426614174000";
+    const pages = [`patterns/${id}.png`, `patterns/${id}.jpg`];
+    expect(parseImagePaths(JSON.stringify([
+      pages[0], null, `expenses/${id}.jpg`, `patterns/${id}.pdf`,
+      "patterns/../x.png", pages[1],
+    ]))).toEqual(pages);
+    expect(parseImagePaths("no json")).toEqual([]);
   });
 });

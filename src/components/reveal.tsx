@@ -1,55 +1,42 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { useEffect, useRef, type ComponentProps } from "react";
 
-// Animación de aparición al hacer scroll (fade-up). El estado inicial oculto
-// solo aplica con JS activo (html.js en <html>, script inline del layout), así
-// el contenido sin JS nunca queda invisible. Con prefers-reduced-motion se
-// muestra directamente sin animar.
-export function Reveal({
-  children,
-  className,
-  delay,
-}: {
-  children: ReactNode;
-  className?: string;
-  delay?: number;
-}) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
+// La primera pantalla se ve ya en el HTML. Un solo observador anima el
+// resto al hacer scroll sin esperar a hidratar un componente por foto.
+export function Reveal({ children, ...props }: ComponentProps<"section">) {
+  const ref = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      // Sin re-render: se añade la clase directamente y el componente queda
-      // estático (no hay estado que re-sobrescriba el className).
-      el.classList.add("reveal-visible");
-      return;
-    }
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setVisible(true);
-            io.disconnect();
-          }
-        }
-      },
-      { rootMargin: "0px 0px -10% 0px", threshold: 0.05 },
-    );
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+    const section = ref.current;
+    if (
+      !section ||
+      !window.IntersectionObserver ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) return;
 
-  return (
-    <div
-      ref={ref}
-      className={cn("reveal", visible && "reveal-visible", className)}
-      style={delay ? { animationDelay: `${delay}ms` } : undefined}
-    >
-      {children}
-    </div>
-  );
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          entry.target.classList.replace("reveal-pending", "reveal-visible");
+          observer.unobserve(entry.target);
+        }
+      }
+    });
+    const belowFold = Array.from(section.children).filter(
+      (tile) => tile.getBoundingClientRect().top >= window.innerHeight,
+    );
+    for (const tile of belowFold) {
+      tile.classList.add("reveal-pending");
+      observer.observe(tile);
+    }
+    return () => {
+      observer.disconnect();
+      for (const tile of belowFold) {
+        tile.classList.remove("reveal-pending", "reveal-visible");
+      }
+    };
+  }, [children]);
+
+  return <section ref={ref} {...props}>{children}</section>;
 }

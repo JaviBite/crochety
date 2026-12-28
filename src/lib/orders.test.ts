@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOrderOverdue, resolveOrderCollectorId } from "./orders";
+import { assignedNames, isOrderOverdue, patternCover, resolveOrderCollectorId } from "./orders";
 
 function daysAgo(n: number): Date {
   const date = new Date();
@@ -56,4 +56,19 @@ describe("resolveOrderCollectorId", () => {
       resolveOrderCollectorId({ collectedById: null, assignedToId: null }),
     ).toBeNull();
   });
+});
+
+it("usa la primera portada disponible y muestra cada persona una vez", () => {
+  const ana = { name: "Ana" };
+  const order = {
+    pattern: null,
+    assignedTo: ana,
+    extraAssignments: [
+      { pattern: { coverImagePath: "p2.jpg" }, assignedTo: { name: "Bea" } },
+      { pattern: { coverImagePath: "p3.jpg" }, assignedTo: ana },
+    ],
+  };
+  expect(patternCover(order)).toBe("p2.jpg");
+  expect(assignedNames(order)).toBe("Ana, Bea");
+  expect(patternCover({ ...order, pattern: { coverImagePath: "p1.jpg" } })).toBe("p1.jpg");
 });

@@ -22,3 +22,21 @@ export function resolveOrderCollectorId(order: {
 }): string | null {
   return order.collectedById ?? order.assignedToId;
 }
+
+type AssignmentCover = { pattern: { coverImagePath: string | null } | null };
+
+/** Primera portada disponible según el orden de los patrones del pedido. */
+export function patternCover(order: AssignmentCover & { extraAssignments: AssignmentCover[] }) {
+  return order.pattern?.coverImagePath ??
+    order.extraAssignments.find((line) => line.pattern?.coverImagePath)?.pattern?.coverImagePath ??
+    null;
+}
+
+type AssignedLine = { assignedTo: { name: string } | null };
+
+export function assignedNames(order: AssignedLine & { extraAssignments: AssignedLine[] }) {
+  const names = [order, ...order.extraAssignments].flatMap((line) =>
+    line.assignedTo ? [line.assignedTo.name] : [],
+  );
+  return [...new Set(names)].join(", ") || null;
+}

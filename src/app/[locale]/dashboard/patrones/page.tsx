@@ -13,8 +13,9 @@ import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/navigation";
 import type { Prisma } from "@/generated/prisma/client";
+import { parseImagePaths } from "@/lib/pattern-source";
 import { prisma } from "@/lib/prisma";
-import { normalizeSearch } from "@/lib/search";
+import { normalizeSearch, textContains } from "@/lib/search";
 import { parseView, viewCookieName } from "@/lib/view";
 import { PATTERN_AI_STATUSES } from "@/lib/validations";
 import { deletePattern } from "./actions";
@@ -41,8 +42,8 @@ export default async function PatternsPage({
   if (search) {
     filters.push({
       OR: [
-        { title: { contains: search, mode: "insensitive" } },
-        { tags: { some: { name: { contains: search, mode: "insensitive" } } } },
+        { title: textContains(search) },
+        { tags: { some: { name: textContains(search) } } },
       ],
     });
   }
@@ -57,7 +58,7 @@ export default async function PatternsPage({
     prisma.pattern.findMany({
       where: hasFilters ? { AND: filters } : undefined,
       orderBy: { createdAt: "desc" },
-      // Select ligero: los listados no necesitan imagePaths ni el JSON
+      // Select ligero: los listados no necesitan el JSON
       // estandarizado (su presencia se deduce de aiStatus DONE/MULTIPLE).
       select: {
         id: true,
@@ -65,6 +66,7 @@ export default async function PatternsPage({
         aiStatus: true,
         coverImagePath: true,
         filePath: true,
+        imagePaths: true,
         externalUrl: true,
         tags: { select: { name: true }, orderBy: { name: "asc" } },
       },
@@ -80,6 +82,7 @@ export default async function PatternsPage({
   // escritores de standardizedContent siempre dejan aiStatus DONE o MULTIPLE.
   const toCard = (pattern: (typeof patterns)[number]) => ({
     ...pattern,
+    imagePaths: parseImagePaths(pattern.imagePaths),
     hasStandardized: pattern.aiStatus === "DONE" || pattern.aiStatus === "MULTIPLE",
   });
 
@@ -150,6 +153,7 @@ export default async function PatternsPage({
           {patterns.map((pattern) => (
             <div key={pattern.id} className="flex items-center gap-3 p-3">
               <AssetImage
+                displaySize={48}
                 src={pattern.coverImagePath ? assetUrl(pattern.coverImagePath) : null}
                 alt={pattern.title}
                 fallbackIcon={<ScrollText className="size-5" />}

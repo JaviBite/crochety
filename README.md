@@ -9,8 +9,8 @@ Portfolio público estilo Pinterest en `/`, panel de gestión protegido en `/das
 - **Next.js 16** (App Router, TypeScript)
 - **Tailwind CSS v4 + shadcn/ui** — modo claro/oscuro + 4 acentos (menta, lavanda, melocotón, cielo)
 - **next-intl** — UI bilingüe: español (por defecto, sin prefijo) e inglés (`/en`)
-- **Postgres (Neon) + Prisma 7** (adapter pg)
-- **Vercel Blob** — fotos y ficheros de patrones, servidos vía `/api/files`
+- **Postgres (Neon) + Prisma 7** (adapter pg), con variante doméstica SQLite
+- **Vercel Blob, S3 o disco** — fotos y ficheros de patrones vía `/api/files`. Las miniaturas públicas usan el optimizador de Next.js.
 - **Auth.js v5** — login con credenciales, sesión JWT, registro deshabilitado
 - **Vercel AI SDK** — proveedor LLM configurable: Anthropic, OpenAI, OpenRouter u Ollama
 
@@ -25,8 +25,8 @@ npm run dev                 # http://localhost:3000
 ```
 
 La BD de desarrollo puede ser un Postgres local (`docker run postgres`) o un
-branch "dev" de Neon; los uploads necesitan `BLOB_READ_WRITE_TOKEN`
-(`vercel env pull`). Detalles en [deploy/README.md](deploy/README.md).
+branch "dev" de Neon. Sin credenciales de almacenamiento externo, las subidas
+se guardan en `./uploads`. Detalles en [deploy/README.md](deploy/README.md).
 
 - `/` galería pública (español) · `/en` en inglés
 - `/login` acceso al panel · `/dashboard` protegido por sesión
@@ -42,7 +42,23 @@ branch "dev" de Neon; los uploads necesitan `BLOB_READ_WRITE_TOKEN`
 | `npm run test` | tests unitarios (Vitest) |
 | `npm run typecheck` | `tsc --noEmit` |
 
+## Pedidos y patrones
+
+Un pedido permite combinar varios patrones con una persona por línea. El precio
+y el cobro son únicos por pedido. Si se deja el cobrador por defecto se usa la
+persona de la primera línea. El filtro por responsable incluye todas las líneas.
+
+La estimación opcional con IA usa el nombre del pedido, cantidad, títulos de
+patrones y coste conjunto de materiales. Revisa el resultado y pulsa «Aplicar»
+si quieres usarlo. La calculadora por multiplicador funciona sin IA.
+
+En los patrones subidos como imágenes, «Ver imágenes» abre el original página
+a página, tanto desde el listado como desde el detalle.
+
 ## Despliegue
+
+Para alojar la plataforma en casa, consulta [la opción C de la guía](deploy/README.md#opción-c--un-solo-contenedor-con-sqlite).
+Incluye SQLite y subidas en disco en un solo contenedor.
 
 Push a `master` → Vercel construye y despliega (el script `vercel-build`
 aplica las migraciones antes del build). Base de datos en Neon y ficheros en

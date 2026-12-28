@@ -138,3 +138,67 @@ nginx + certbot) apuntando a `localhost:3000`. En LAN no hace falta nada.
   existente en la máquina vía `OLLAMA_BASE_URL`).
 - El deploy de Vercel no se ve afectado: el modo standalone de Next solo se
   activa con `DOCKER_BUILD=1`, que únicamente define el `Dockerfile`.
+
+# Opción C — Un solo contenedor con SQLite
+
+Esta variante sirve para una instalación doméstica independiente. Usa la misma
+aplicación, un fichero SQLite y el directorio de subidas en el volumen
+`crochety-sqlite_data`. El despliegue PostgreSQL de la opción B se mantiene
+separado. La primera ejecución crea una base vacía y no importa datos de Neon
+ni copia fotos de otro almacén.
+
+## Configuración y arranque
+
+Desde la raíz del repositorio, prepara la configuración una sola vez.
+
+```bash
+cp deploy/sqlite.env.example deploy/sqlite.env
+openssl rand -base64 32
+```
+
+Guarda el valor generado en `AUTH_SECRET`. Rellena el nombre, el correo en
+minúsculas y la contraseña de al menos una cuenta inicial. Puedes dejar la IA
+sin configurar y seguir usando la calculadora manual.
+
+```bash
+docker compose -f docker-compose.sqlite.yml up -d --build
+docker compose -f docker-compose.sqlite.yml logs -f app
+```
+
+El acceso está en `http://<servidor>:3000/login`. El puerto coincide con el de
+la opción B, así que para ejecutar las dos a la vez hay que cambiar un puerto
+del host. Mantén una única réplica de la app.
+
+La imagen genera el cliente SQLite a partir del modelo de Prisma durante el
+build. En cada arranque ejecuta `prisma db push` y el seed antes de iniciar Next.
+Las cuentas ya existentes conservan la contraseña y el nombre. Si una futura
+actualización requiere perder datos, el arranque se detiene. Haz una copia
+antes de actualizar y revisa ese cambio antes de continuar. Las migraciones SQL
+de Postgres solo se aplican en las opciones A y B.
+
+## Copia de seguridad
+
+Detén la app para que la base y los ficheros correspondan al mismo instante.
+
+```bash
+docker compose -f docker-compose.sqlite.yml stop app
+docker compose -f docker-compose.sqlite.yml cp app:/data ./copia-crochety
+docker compose -f docker-compose.sqlite.yml start app
+```
+
+La copia incluye `crochety.db` y las subidas locales. Conserva también
+`deploy/sqlite.env` en un lugar privado. Si usas almacenamiento externo, haz
+una copia separada del bucket.
+
+## Almacenamiento externo opcional
+
+Sin configuración adicional, los archivos se guardan en `/data/uploads`.
+Para usar S3 o MinIO, crea un bucket privado y completa las cinco variables
+`S3_*` del ejemplo. El endpoint debe aceptar rutas de la forma
+`https://host/bucket/objeto`. La cuenta necesita lectura, escritura y borrado
+de objetos. Para que S3 distinga un objeto ausente de un acceso denegado,
+puede hacer falta permiso de listado sobre el bucket.
+
+También se puede usar Vercel Blob. Si existe `BLOB_READ_WRITE_TOKEN`, tiene
+prioridad sobre S3. En los tres modos la base guarda las mismas rutas relativas.
+Al cambiar de almacén hay que trasladar los ficheros conservando esas rutas.

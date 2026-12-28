@@ -255,3 +255,32 @@ describe("driver de disco local (sin BLOB_READ_WRITE_TOKEN)", () => {
     await expect(readUpload(`orders/${UUID}.jpg`)).resolves.toBeNull();
   });
 });
+
+describe("detección de Blob en procesos recién iniciados", () => {
+  beforeEach(() => {
+    vi.stubEnv("BLOB_READ_WRITE_TOKEN", "vercel_blob_rw_test");
+    vi.resetModules();
+  });
+
+  it("recupera un 404 del host público y recuerda el host privado", async () => {
+    const { readUpload } = await import("./files.server");
+    const stream = new ReadableStream<Uint8Array>();
+    getMock.mockResolvedValueOnce(null).mockResolvedValue({
+      statusCode: 200, stream,
+    } as Awaited<ReturnType<typeof get>>);
+    const path = `orders/${UUID}.jpg`;
+    await expect(readUpload(path)).resolves.toBe(stream);
+    await expect(readUpload(path)).resolves.toBe(stream);
+    expect(getMock.mock.calls.map(([, options]) => options.access))
+      .toEqual(["public", "private", "private"]);
+  });
+
+  it("comparte y memoriza la sonda de subidas directas", async () => {
+    const { getBlobAccess } = await import("./files.server");
+    delMock.mockResolvedValue(undefined);
+    await Promise.all([getBlobAccess(), getBlobAccess()]);
+    expect(await getBlobAccess()).toBe("public");
+    expect(putMock).toHaveBeenCalledTimes(1);
+    expect(delMock).toHaveBeenCalledTimes(1);
+  });
+});

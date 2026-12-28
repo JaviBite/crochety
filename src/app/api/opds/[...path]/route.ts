@@ -1,3 +1,4 @@
+import { textContains } from "@/lib/search";
 import { buildOpdsOsd } from "@/lib/opds";
 import {
   authenticateOpds,
@@ -65,7 +66,7 @@ export async function GET(
         `/api/opds/search?q=${encodeURIComponent(term)}`,
         {
           standardizedContent: { not: null },
-          title: { contains: term, mode: "insensitive" },
+          title: textContains(term),
         },
       );
     }

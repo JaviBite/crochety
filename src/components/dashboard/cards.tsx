@@ -1,6 +1,7 @@
 import { BookOpen, Boxes, ExternalLink, FileDown, FileText, MapPin, Package, ScrollText } from "lucide-react";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { AssetImage, } from "@/components/asset-image";
+import { PatternImages } from "@/components/dashboard/pattern-images";
 import { RowActions } from "@/components/dashboard/row-actions";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { OrderStatusSelect } from "@/components/dashboard/order-status-select";
@@ -11,6 +12,8 @@ import { Link } from "@/i18n/navigation";
 import { assetUrl } from "@/lib/assets";
 import { formatCents } from "@/lib/money";
 import { cn } from "@/lib/utils";
+
+const CARD_SIZES = "(min-width: 1280px) 380px, (min-width: 1024px) 30vw, (min-width: 640px) 50vw, 100vw";
 
 type DeleteResult = { error?: string } | undefined | void;
 
@@ -72,6 +75,8 @@ export async function PatternSourceLinks({
   pattern: {
     id: string;
     filePath: string | null;
+    title: string;
+    imagePaths: string[];
     externalUrl: string | null;
     /** Equivalente a standardizedContent != null (aiStatus DONE/MULTIPLE):
         evita arrastrar el JSON grande a los listados. */
@@ -103,8 +108,9 @@ export async function PatternSourceLinks({
           {t("viewLink")}
         </a>
       )}
+      <PatternImages paths={pattern.imagePaths} title={pattern.title} className={FOOTER_CHIP} />
       {pattern.hasStandardized && <ExportLinks id={pattern.id} />}
-      {!pattern.filePath && !pattern.externalUrl && (
+      {!pattern.filePath && !pattern.externalUrl && !pattern.imagePaths.length && (
         <span className="text-xs">{t("noSource")}</span>
       )}
     </>
@@ -143,6 +149,7 @@ export type PatternCardData = {
   title: string;
   aiStatus: string;
   coverImagePath: string | null;
+  imagePaths: string[];
   filePath: string | null;
   externalUrl: string | null;
   hasStandardized: boolean;
@@ -167,6 +174,7 @@ export async function PatternCard({
           className="block"
         >
           <AssetImage
+            displaySize={CARD_SIZES}
             src={pattern.coverImagePath ? assetUrl(pattern.coverImagePath) : null}
             alt={pattern.title}
             fallbackIcon={<ScrollText className="size-8" />}
@@ -241,6 +249,7 @@ export async function MaterialCard({
           className="block"
         >
           <AssetImage
+            displaySize={CARD_SIZES}
             src={material.photoPath ? assetUrl(material.photoPath) : null}
             alt={material.name}
             fallbackColor={material.colorHex}
@@ -342,6 +351,7 @@ export async function OrderCard({
           className="block"
         >
           <AssetImage
+            displaySize={CARD_SIZES}
             src={order.coverPath ? assetUrl(order.coverPath) : null}
             alt={order.name}
             fallbackIcon={<Package className="size-8" />}

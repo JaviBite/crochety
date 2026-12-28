@@ -23,7 +23,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
       include: {
         assignedTo: { select: { name: true } },
         collectedBy: { select: { name: true } },
-        pattern: { select: { title: true } },
+        pattern: { select: { id: true, title: true } },
+        extraAssignments: {
+          orderBy: { position: "asc" },
+          select: {
+            assignedTo: { select: { name: true } },
+            pattern: { select: { id: true, title: true } },
+          },
+        },
         materials: { include: { material: { select: { name: true } } } },
         photos: { orderBy: { createdAt: "asc" } },
       },
@@ -75,22 +82,30 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <p>{order.customer ?? "—"}</p>
               </div>
               <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-foreground">{t("fieldAssignedTo")}</p>
-                <p>{order.assignedTo?.name ?? "—"}</p>
-              </div>
-              <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-foreground">{t("fieldCollectedBy")}</p>
                 {/* Sin cobrador explícito, se muestra el asignado (mismo fallback que el balance). */}
                 <p>{order.collectedBy?.name ?? order.assignedTo?.name ?? "—"}</p>
               </div>
               <div>
-                <p className="text-xs font-medium uppercase tracking-wide text-foreground">{t("fieldPattern")}</p>
-                <p>{order.pattern?.title ?? "—"}</p>
-              </div>
-              <div>
                 <p className="text-xs font-medium uppercase tracking-wide text-foreground">{t("fieldDueDate")}</p>
                 <p>{order.dueDate ? format.dateTime(order.dueDate, { dateStyle: "medium" }) : "—"}</p>
               </div>
+            </div>
+            <div className="rounded-xl border p-3">
+              <p className="mb-2 font-medium text-foreground">{t("assignments")}</p>
+              <ul className="divide-y">
+                {[order, ...order.extraAssignments].map(({ pattern, assignedTo }, index) => (
+                  <li key={index} className="flex items-center justify-between gap-3 py-1.5">
+                    {pattern ? (
+                      <Link className="break-words text-primary hover:underline"
+                        href={`/dashboard/patrones/${pattern.id}`}>
+                        {pattern.title}
+                      </Link>
+                    ) : <span>—</span>}
+                    <span>{assignedTo?.name ?? "—"}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
             <div className="rounded-xl border p-3">
               <div className="mb-2 flex items-center gap-2 text-foreground">
@@ -124,6 +139,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
               <div className="grid gap-3">
                 {order.photos.map((photo) => (
                   <AssetImage
+                    displaySize="(min-width: 1024px) 480px, 100vw"
                     key={photo.id}
                     src={assetUrl(photo.path)}
                     alt={order.name}

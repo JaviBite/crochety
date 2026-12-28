@@ -3,6 +3,7 @@ import { assetUrl } from "@/lib/assets";
 import { EmptyState } from "@/components/empty-state";
 import { Reveal } from "@/components/reveal";
 import { getTranslations } from "next-intl/server";
+import { patternCover } from "@/lib/orders";
 import { prisma } from "@/lib/prisma";
 import { getWorkshopSettings } from "@/lib/settings";
 import { PUBLIC_ORDER_STATUSES } from "@/lib/validations";
@@ -24,9 +25,18 @@ export default async function LandingPage() {
           status: { in: [...PUBLIC_ORDER_STATUSES] },
         },
         orderBy: { createdAt: "desc" },
-        include: {
-          photos: { orderBy: { isCover: "desc" } },
+        select: {
+          id: true,
+          name: true,
+          photos: {
+            orderBy: { isCover: "desc" },
+            select: { id: true, path: true },
+          },
           pattern: { select: { coverImagePath: true } },
+          extraAssignments: {
+            orderBy: { position: "asc" },
+            select: { pattern: { select: { coverImagePath: true } } },
+          },
         },
       })
     : [];
@@ -39,9 +49,10 @@ export default async function LandingPage() {
         name: order.name,
       }));
     }
-    if (order.pattern?.coverImagePath) {
+    const cover = patternCover(order);
+    if (cover) {
       return [
-        { key: order.id, path: order.pattern.coverImagePath, name: order.name },
+        { key: order.id, path: cover, name: order.name },
       ];
     }
     return [];
@@ -84,29 +95,31 @@ export default async function LandingPage() {
         // Cuadrícula tipo Pinterest con CSS columns: cada foto conserva su
         // proporción y fluye en columnas según el ancho disponible. Los tiles
         // aparecen al hacer scroll (<Reveal>) con stagger por índice.
-        <section
+        <Reveal
           id="galeria"
           className="scroll-mt-24 columns-2 gap-4 sm:columns-3 lg:columns-4 [&>div]:mb-4"
         >
           {tiles.map((tile, index) => (
-            <Reveal
+            <div
               key={tile.key}
               className="break-inside-avoid"
-              delay={(index % 4) * 60}
+              style={{ animationDelay: `${(index % 4) * 60}ms` }}
             >
               <figure className="group relative overflow-hidden rounded-xl border bg-card shadow-sm">
                 <AssetImage
                   src={assetUrl(tile.path)}
                   alt={tile.name}
-                  className="w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  loading={index === 0 ? "eager" : "lazy"}
+                  displaySize="(min-width: 1152px) 264px, (min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
+                  className="aspect-[auto_1/1] w-full bg-muted object-cover transition-transform duration-300 group-hover:scale-105"
                 />
                 <figcaption className="absolute inset-x-0 bottom-0 flex items-center justify-center bg-gradient-to-t from-background/85 to-transparent px-3 pt-8 pb-3 text-sm font-medium opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                   <span className="line-clamp-1">{tile.name}</span>
                 </figcaption>
               </figure>
-            </Reveal>
+            </div>
           ))}
-        </section>
+        </Reveal>
       )}
     </div>
   );

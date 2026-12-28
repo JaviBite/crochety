@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { centsToEur, formatCents } from "@/lib/money";
+import type { EstimateInput } from "@/lib/ai/estimate-order";
+import { PriceEstimate } from "./price-estimate";
 import { materialsCostCents, suggestedPriceCents } from "@/lib/pricing";
 
 export type MaterialOption = { id: string; name: string; priceCents: number };
@@ -30,10 +32,12 @@ function toQuantity(raw: string): number {
 export function OrderMaterialsField({
   materials,
   initialLines = [],
+  estimateInput,
   onApplySuggested,
 }: {
   materials: MaterialOption[];
   initialLines?: OrderMaterialLine[];
+  estimateInput: Omit<EstimateInput, "costCents">;
   onApplySuggested: (priceEur: number) => void;
 }) {
   const t = useTranslations("Orders");
@@ -203,6 +207,12 @@ export function OrderMaterialsField({
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">{t("suggestedHint")}</p>
+      {/* Descartar respuestas antiguas, incluidas las que siguen en vuelo. */}
+      <PriceEstimate
+        key={JSON.stringify([estimateInput, costCents])}
+        input={{ ...estimateInput, costCents }}
+        onApply={onApplySuggested}
+      />
     </div>
   );
 }
