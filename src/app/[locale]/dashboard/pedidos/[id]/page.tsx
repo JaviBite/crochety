@@ -31,7 +31,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             pattern: { select: { id: true, title: true } },
           },
         },
-        materials: { include: { material: { select: { name: true } } } },
+        materials: { include: { material: { select: { name: true, category: true, location: true } } } },
         photos: { orderBy: { createdAt: "asc" } },
       },
     }),
@@ -112,14 +112,24 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 <Package className="size-4" />
                 <span className="font-medium">{t("materialsTitle")}</span>
               </div>
+              {order.stockApplied && (
+                <p className="text-xs text-primary">{t("stockRecorded")}</p>
+              )}
               {order.materials.length === 0 ? (
                 <p className="text-sm">{t("materialsEmpty")}</p>
               ) : (
                 <ul className="space-y-1 text-sm">
                   {order.materials.map((entry) => (
                     <li key={`${order.id}-${entry.materialId}`} className="flex items-center justify-between gap-2">
-                      <span>{entry.material.name}</span>
-                      <span className="text-foreground">{entry.quantity}</span>
+                      <Link className="hover:underline" href={`/dashboard/materiales/${entry.materialId}`}>
+                        {entry.material.name}
+                        {entry.material.location && <span> · {entry.material.location}</span>}
+                      </Link>
+                      <span className="shrink-0 text-foreground">
+                        {entry.material.category === "LANA"
+                          ? t("skeinPercent", { percent: format.number(entry.quantity * 100, { maximumFractionDigits: 4 }) })
+                          : format.number(entry.quantity, { maximumFractionDigits: 6 })}
+                      </span>
                     </li>
                   ))}
                 </ul>

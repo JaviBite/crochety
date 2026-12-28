@@ -589,3 +589,29 @@ describe("asignaciones de pedido", () => {
     expect(parseOrderForm(form).ok).toBe(false);
   });
 });
+
+describe("inventario de lana", () => {
+  it("acepta el peso opcional en gramos y conserva la ubicación vacía", () => {
+    const base = { name: "Rosa", category: "LANA", location: "" };
+    const result = parseMaterialForm(fd({ ...base, skeinGrams: "50" }));
+    expect(result).toMatchObject({ ok: true, data: { skeinGrams: 50, location: null } });
+    expect(parseMaterialForm(fd(base))).toMatchObject({ ok: true, data: { skeinGrams: null } });
+    for (const skeinGrams of ["0", "7.5", "-1", "abc"]) {
+      expect(parseMaterialForm(fd({ ...base, skeinGrams })).ok).toBe(false);
+    }
+  });
+
+  it("solo confirma consumos válidos y no interpreta un campo vacío como 100 %", () => {
+    const base = { name: "Rana", stockApplied: "true" };
+    expect(parseOrderForm(fd({ ...base, materials: "[]" }))).toMatchObject({
+      ok: true, data: { stockApplied: false },
+    });
+    const materials = JSON.stringify([{ materialId: "m", quantity: 0.075 }]);
+    expect(parseOrderForm(fd({ ...base, materials }))).toMatchObject({
+      ok: true, data: { stockApplied: true, materials: [{ materialId: "m", quantity: 0.075 }] },
+    });
+    for (const raw of ["", "{}", "bad", '[{"materialId":"m","quantity":0}]']) {
+      expect(parseOrderForm(fd({ ...base, materials: raw }))).toEqual({ ok: false, error: "invalidMaterials" });
+    }
+  });
+});

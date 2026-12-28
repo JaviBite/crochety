@@ -303,14 +303,14 @@ export default async function DashboardHome() {
                         {material.name}
                       </Link>
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                        ×{material.stock}
+                        ×{format.number(material.stock)}
                       </span>
                     </li>
                   ))}
                 </ul>
               )}
               <Button asChild variant="outline" size="sm" className="mt-1">
-                <Link href="/dashboard/materiales">
+                <Link href="/dashboard/materiales?stock=low">
                   {t("lowStockSeeAll")}
                   <ArrowRight aria-hidden className="size-3.5" />
                 </Link>

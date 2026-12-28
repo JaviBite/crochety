@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { materialsCostCents, suggestedPriceCents } from "./pricing";
+import { hobbyPrice, materialsCostCents, suggestedPriceCents } from "./pricing";
 
 describe("materialsCostCents", () => {
   it("suma precio × cantidad por línea", () => {
@@ -35,5 +35,24 @@ describe("suggestedPriceCents", () => {
     expect(suggestedPriceCents(0, 3)).toBe(0);
     expect(suggestedPriceCents(500, 0)).toBe(0);
     expect(suggestedPriceCents(500, -1)).toBe(0);
+  });
+});
+
+describe("hobbyPrice", () => {
+  it("un llavero sencillo ronda los 5 € con materiales incluidos", () => {
+    expect(hobbyPrice("keychain", 60, 1, 0).priceCents).toBe(500);
+    expect(hobbyPrice("keychain", 12, 1, 100).priceCents).toBe(450);
+    expect(hobbyPrice("keychain", 250, 2, 200).priceCents).toBe(1100);
+  });
+
+  it("acota peluches por unidad y permite superar 20 € en trabajos complejos", () => {
+    expect(hobbyPrice("plush", 30, 2, 0).priceCents).toBe(2000);
+    expect(hobbyPrice("plush", 500, 1, 0).priceCents).toBe(2000);
+    expect(hobbyPrice("complex", 360, 1, 0).priceCents).toBe(2900);
+  });
+
+  it("no multiplica dos veces el gasto real ni baja de su coste", () => {
+    expect(hobbyPrice("plush", 180, 2, 400).priceCents).toBe(2800);
+    expect(hobbyPrice("keychain", 60, 1, 710).priceCents).toBe(710);
   });
 });

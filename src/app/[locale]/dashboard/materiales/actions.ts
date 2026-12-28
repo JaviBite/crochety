@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
 import { redirect } from "@/i18n/navigation";
+import { uploaderLocation } from "@/lib/inventory";
 import { auth } from "@/lib/auth";
 import { isValidUploadPath } from "@/lib/files";
 import { deleteUpload } from "@/lib/files.server";
@@ -62,7 +63,13 @@ export async function createMaterial(
 
   const { tags, ...data } = parsed.data;
   await prisma.material.create({
-    data: { ...data, photoPath, tags: tagsCreateInput(tags) },
+    data: {
+      ...data,
+      // Respetar también el borrado explícito de la ubicación propuesta.
+      location: formData.has("location") ? data.location : uploaderLocation(session.user.name),
+      photoPath,
+      tags: tagsCreateInput(tags),
+    },
   });
 
   revalidatePath("/", "layout");

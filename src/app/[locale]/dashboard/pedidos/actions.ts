@@ -6,8 +6,9 @@ import { redirect } from "@/i18n/navigation";
 import { auth } from "@/lib/auth";
 import { isValidUploadPath } from "@/lib/files";
 import { deleteUpload } from "@/lib/files.server";
-import { parseOrderForm } from "@/lib/forms";
+import { parseOrderForm, type OrderInput } from "@/lib/forms";
 import { isForeignKeyViolation, prisma } from "@/lib/prisma";
+import { InsufficientStock, reconcileStock } from "@/lib/order-stock";
 import { orderStatusSchema } from "@/lib/validations";
 
 export type ActionState = { error: string } | null;
@@ -55,29 +56,7 @@ export async function createOrder(
 
   const photoPath = readPhotoPath(formData);
 
-  const { materials, extraAssignments, ...data } = parsed.data;
-  try {
-    await prisma.order.create({
-      data: {
-        ...data,
-        photos: photoPath
-          ? { create: { path: photoPath, isCover: true } }
-          : undefined,
-        extraAssignments: { create: extraAssignments },
-        materials: materials.length ? { create: materials } : undefined,
-      },
-    });
-  } catch (error) {
-    // Una referencia pudo borrarse entre abrir el formulario y guardar.
-    if (isForeignKeyViolation(error)) {
-      return { error: (await getTranslations("Orders"))("missingReference") };
-    }
-    throw error;
-  }
-
-  revalidatePath("/", "layout");
-  redirect({ href: "/dashboard/pedidos", locale: await getLocale() });
-  return null; // inalcanzable: redirect() lanza NEXT_REDIRECT
+  return saveOrder(parsed.data, photoPath);
 }
 
 export async function updateOrder(
@@ -89,58 +68,78 @@ export async function updateOrder(
 
   const id = String(formData.get("id") ?? "");
   if (!id) return { error: "Falta el identificador" };
-
   const parsed = parseOrderForm(formData);
   if (!parsed.ok) return { error: parsed.error };
-  // Tolerancias del parser: rastro en logs (el usuario ya ve los avisos
-  // en ámbar en el form antes de enviar).
   if (parsed.warning) console.warn("[form]", parsed.warning);
+  return saveOrder(parsed.data, readPhotoPath(formData), id);
+}
 
-  const photoPath = readPhotoPath(formData);
-  const existing = await prisma.order.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      photos: { where: { isCover: true }, select: { path: true } },
-    },
-  });
-  if (!existing) return { error: "Pedido no encontrado" };
+const stockSelect = {
+  stockApplied: true,
+  materials: { select: { materialId: true, quantity: true } },
+} as const;
 
-  // La foto (pathname) solo cambia si el form envía una distinta de la
-  // guardada; "" significa "la quitaron" → se limpia el registro y el fichero.
-  const currentCoverPath = existing.photos[0]?.path ?? null;
-  const coverChanged = photoPath !== currentCoverPath;
-  const oldCoverPath =
-    coverChanged && currentCoverPath ? currentCoverPath : null;
-
-  const { materials, extraAssignments, ...data } = parsed.data;
-  try {
-    await prisma.order.update({
-      where: { id },
-      data: {
-        ...data,
-        // Sustitución atómica de las asignaciones y los materiales.
-        extraAssignments: { deleteMany: {}, create: extraAssignments },
-        materials: { deleteMany: {}, create: materials },
-        ...(coverChanged
-          ? {
-              photos: photoPath
-                ? {
-                    deleteMany: { isCover: true },
-                    create: { path: photoPath, isCover: true },
-                  }
-                : { deleteMany: { isCover: true } },
-            }
-          : {}),
-      },
-    });
-  } catch (error) {
-    if (isForeignKeyViolation(error)) {
-      return { error: (await getTranslations("Orders"))("missingReference") };
-    }
-    throw error;
+async function orderError(error: unknown) {
+  const t = await getTranslations("Orders");
+  if (error instanceof InsufficientStock) {
+    return { error: t("insufficientStock", { name: error.material }) };
   }
+  if (isForeignKeyViolation(error)) return { error: t("missingReference") };
+  if (error && typeof error === "object" && "code" in error) {
+    if (error.code === "P2034") return { error: t("stockConflict") };
+    if (error.code === "P2025") return { error: t("missingOrder") };
+  }
+  throw error;
+}
 
+async function saveOrder(
+  input: OrderInput,
+  photoPath: string | null,
+  id?: string,
+): Promise<ActionState> {
+  const { materials, extraAssignments, ...data } = input;
+  const cover = photoPath ? { create: { path: photoPath, isCover: true } } : {};
+  let oldCoverPath: string | null;
+  try {
+    oldCoverPath = await prisma.$transaction(async (tx) => {
+      if (!id) {
+        await tx.order.create({
+          data: {
+            ...data,
+            photos: cover,
+            extraAssignments: { create: extraAssignments },
+            materials: { create: materials },
+          },
+        });
+        await reconcileStock(tx, null, input);
+        return null;
+      }
+
+      const previous = await tx.order.findUniqueOrThrow({
+        where: { id },
+        select: {
+          ...stockSelect,
+          photos: { where: { isCover: true }, select: { path: true } },
+        },
+      });
+      const current = previous.photos[0]?.path ?? null;
+      await tx.order.update({
+        where: { id },
+        data: {
+          ...data,
+          extraAssignments: { deleteMany: {}, create: extraAssignments },
+          materials: { deleteMany: {}, create: materials },
+          ...(photoPath !== current
+            ? { photos: { deleteMany: { isCover: true }, ...cover } }
+            : {}),
+        },
+      });
+      await reconcileStock(tx, previous, input);
+      return current !== photoPath ? current : null;
+    }, { isolationLevel: "Serializable" });
+  } catch (error) {
+    return orderError(error);
+  }
   if (oldCoverPath) await deleteUpload(oldCoverPath);
 
   revalidatePath("/", "layout");
@@ -154,14 +153,19 @@ export async function deleteOrder(
   const session = await auth();
   if (!session?.user) return { error: "No autorizado" };
 
-  const photos = await prisma.orderPhoto.findMany({
-    where: { orderId: id },
-    select: { path: true },
-  });
-
-  // OrderPhoto, OrderAssignment y OrderMaterial se borran en cascada.
-  await prisma.order.delete({ where: { id } });
-
-  for (const photo of photos) await deleteUpload(photo.path);
+  try {
+    const photos = await prisma.$transaction(async (tx) => {
+      const previous = await tx.order.findUniqueOrThrow({
+        where: { id },
+        select: { ...stockSelect, photos: { select: { path: true } } },
+      });
+      await tx.order.delete({ where: { id } });
+      await reconcileStock(tx, previous, null);
+      return previous.photos;
+    }, { isolationLevel: "Serializable" });
+    for (const photo of photos) await deleteUpload(photo.path);
+  } catch (error) {
+    return orderError(error);
+  }
   revalidatePath("/", "layout");
 }

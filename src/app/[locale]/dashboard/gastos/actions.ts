@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { getLocale } from "next-intl/server";
 import { extractExpense } from "@/lib/ai/extract-expense";
+import { uploaderLocation } from "@/lib/inventory";
 import { auth } from "@/lib/auth";
 import { deleteUpload, saveUpload } from "@/lib/files.server";
 import { IMAGE_MIME_TO_EXT, isValidUploadPath, MAX_IMAGE_BYTES } from "@/lib/files";
@@ -73,6 +74,7 @@ async function resolvePhotos(formData: FormData): Promise<string[]> {
 async function saveExpense(
   data: ExpenseInput,
   photoPaths: string[],
+  location: string | null,
   existingId?: string,
 ) {
   const { items, ...receipt } = data;
@@ -100,6 +102,7 @@ async function saveExpense(
             category: "OTRO",
             priceCents: line.unitPriceCents,
             stock: line.quantity,
+            location,
             link: line.link,
           },
         });
@@ -151,7 +154,7 @@ export async function createExpense(
   // en ámbar en el form antes de enviar).
   if (parsed.warning) console.warn("[form]", parsed.warning);
 
-  await saveExpense(parsed.data, await resolvePhotos(formData));
+  await saveExpense(parsed.data, await resolvePhotos(formData), uploaderLocation(session.user.name));
 
   revalidatePath("/", "layout");
   redirect({ href: "/dashboard/gastos", locale: await getLocale() });
@@ -174,7 +177,7 @@ export async function updateExpense(
   // en ámbar en el form antes de enviar).
   if (parsed.warning) console.warn("[form]", parsed.warning);
 
-  await saveExpense(parsed.data, await resolvePhotos(formData), id);
+  await saveExpense(parsed.data, await resolvePhotos(formData), uploaderLocation(session.user.name), id);
 
   revalidatePath("/", "layout");
   redirect({ href: "/dashboard/gastos", locale: await getLocale() });

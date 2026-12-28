@@ -65,9 +65,9 @@
     "statusCountsTitle": "Pedidos por estado",
     "statusCountsHint": "Clic para ver el listado filtrado",
     "lowStockTitle": "Stock bajo",
-    "lowStockHint": "Materiales con ≤ {count} unidades",
+    "lowStockHint": "Hasta {count, number} unidades disponibles",
     "lowStockEmpty": "Inventario bien surtido",
-    "lowStockSeeAll": "Ver materiales"
+    "lowStockSeeAll": "Ver todo el stock bajo"
   },
   "Profile": {
     "title": "Mi perfil",
@@ -145,7 +145,7 @@
     "clearApiKey": "Olvidar la clave guardada",
     "saved": "Ajustes guardados",
     "fieldLowStockThreshold": "Umbral de stock bajo",
-    "lowStockThresholdHint": "Materiales con stock ≤ este valor se avisan en el dashboard. 0 desactiva el aviso."
+    "lowStockThresholdHint": "Avisar cuando queden estas unidades o menos. Por ejemplo, 0,25 para un cuarto de ovillo. Con 0 se desactivan los avisos."
   },
   "Forms": {
     "save": "Guardar",
@@ -252,7 +252,7 @@
     "applySuggested": "Aplicar",
     "estimatePrice": "Estimar precio con IA",
     "estimating": "Estimando…",
-    "estimateHint": "Introduce el nombre del pedido. Al estimar, se envían a la IA el nombre, la cantidad, los títulos de los patrones y el coste total de materiales.",
+    "estimateHint": "La IA estima el tiempo a partir del nombre, la cantidad, los títulos de patrones y el coste de materiales. Calculamos a 4 €/h, con materiales incluidos y precios de hobby.",
     "estimatedPrice": "Total estimado por IA · {price}",
     "estimateUnavailable": "No se pudo estimar el precio. Revisa los datos y la configuración de IA o usa la calculadora.",
     "estimateUnauthorized": "Inicia sesión para estimar el precio.",
@@ -273,7 +273,33 @@
     "sortPriceDesc": "Precio (mayor primero)",
     "sortPriceAsc": "Precio (menor primero)",
     "detailTitle": "Detalles",
-    "materialsWarning": "Revisa {count} línea(s): material sin elegir o cantidad inválida se ajustará al guardar."
+    "materialsWarning": "{count, plural, one {Hay una fila sin material. No se guardará.} other {Hay # filas sin material. No se guardarán.}}",
+    "invalidMaterials": "Revisa las cantidades de los materiales antes de guardar.",
+    "effort": "{minutes} min por unidad × {quantity} · {rate}/h",
+    "knownCost": "Materiales incluidos por {cost}.",
+    "assumedCost": "Sin coste registrado, se estiman {cost} en materiales.",
+    "priceBand": "{kind, select, keychain {Referencia por llavero sencillo de unos 5 €.} plush {Referencia por peluche de 10 a 20 €.} complex {El trabajo extra puede elevar el total por encima de 20 €.} other {Precio orientativo de hobby.}}",
+    "usedPercent": "Uso por pedido",
+    "useUnit": "Unidad de consumo",
+    "skeins": "Ovillos",
+    "skeinSize": "100 % = 1 ovillo de {grams} g",
+    "assumedSkein": "Peso estimado",
+    "skeinPercent": "{percent} % de ovillo",
+    "estimateUsage": "Estimar consumo con IA",
+    "usageHint": "Se envían a la IA el nombre y la cantidad del pedido, los datos de las lanas y un resumen de los patrones. Puedes ajustar el porcentaje a mano, incluso por encima del 100 %.",
+    "usageSuggestion": "Consumo aproximado del pedido completo",
+    "applyUsage": "Aplicar porcentajes",
+    "usageUnauthorized": "Inicia sesión para estimar el consumo.",
+    "usageUnavailable": "No se pudo estimar el consumo. Puedes introducirlo a mano o volver a intentarlo.",
+    "applyStock": "Descontar del inventario al guardar",
+    "stockHint": "Solo se ajusta la diferencia al editar. Quitar el material o borrar el pedido devuelve las unidades.",
+    "stockRecorded": "Consumo descontado del inventario",
+    "restoreStock": "Al guardar se devolverán las cantidades descontadas.",
+    "remaining": "Quedarían {amount}",
+    "stockShortage": "Faltarían {amount}",
+    "insufficientStock": "No hay suficiente stock de {name}. Revisa la cantidad o guarda sin descontar.",
+    "stockConflict": "El inventario o el pedido ha cambiado. Recarga la página y vuelve a intentarlo.",
+    "missingOrder": "Ya no existe este pedido."
   },
   "Expenses": {
     "title": "Gastos",
@@ -372,7 +398,14 @@
     "colorHint": "Se detecta de la foto al subirla; ajústalo si hace falta.",
     "colorEyedropper": "Haz clic en la imagen para elegir el color",
     "fieldPhoto": "Foto",
-    "inStock": "{count} en stock"
+    "inStock": "{count, number} en stock",
+    "lowStock": "Queda poco",
+    "outOfStock": "Agotado",
+    "lowStockFilter": "Stock bajo ({count})",
+    "showAllStock": "Mostrar todo el stock",
+    "fieldSkeinGrams": "Peso del ovillo (g)",
+    "invalidSkeinGrams": "Indica un peso válido en gramos enteros.",
+    "skeinHint": "Si lo dejas vacío, la IA usará 100 g por ovillo."
   },
   "Patterns": {
     "title": "Patrones",

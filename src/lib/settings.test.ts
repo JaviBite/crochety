@@ -168,3 +168,10 @@ describe("saveSettings", () => {
     expect(mocks.$transaction).not.toHaveBeenCalled();
   });
 });
+
+describe("getLowStockThreshold", () => {
+  it.each([["0.25", 0.25], ["0", 0], ["-1", 1], ["xx", 1]])("lee %s", async (value, threshold) => {
+    const settings = await loadSettings([{ key: "lowStockThreshold", value: String(value) }]);
+    expect(await settings.getLowStockThreshold()).toBe(threshold);
+  });
+});

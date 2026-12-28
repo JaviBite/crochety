@@ -85,6 +85,7 @@ const orderFormSchema = z.object({
   })),
   dueDate: z.date().nullable(),
   isPublic: z.boolean(),
+  stockApplied: z.boolean(),
 });
 
 // Materiales usados en el pedido (base de la calculadora de precio). Llegan
@@ -157,13 +158,27 @@ export function parseOrderForm(formData: FormData): ParseResult<OrderInput> {
     patternId: optId(formData.get("patternId")),
     dueDate: optDate(formData.get("dueDate")),
     isPublic: checkbox(formData.get("isPublic")),
+    stockApplied: checkbox(formData.get("stockApplied")),
   });
   if (!parsed.success) return { ok: false, error: firstIssue(parsed.error) };
 
   const { priceEur, ...rest } = parsed.data;
-  const { materials, dropped, merged } = parseOrderMaterials(
-    formData.get("materials"),
-  );
+  const raw = formData.get("materials");
+  // Las altas y ediciones con control de existencias nunca deben convertir
+  // una cantidad vacía o corrupta en un ovillo entero.
+  if (formData.has("stockApplied")) {
+    try {
+      const strict = orderMaterialSchema.extend({
+        quantity: z.number().min(0.000001).max(1_000_000),
+      });
+      if (!z.array(strict).safeParse(JSON.parse(str(raw))).success) {
+        return { ok: false, error: "invalidMaterials" };
+      }
+    } catch {
+      return { ok: false, error: "invalidMaterials" };
+    }
+  }
+  const { materials, dropped, merged } = parseOrderMaterials(raw);
   const notices: string[] = [];
   if (dropped > 0) {
     notices.push(`${dropped} línea(s) de material inválida(s) ignorada(s)`);
@@ -178,6 +193,7 @@ export function parseOrderForm(formData: FormData): ParseResult<OrderInput> {
     data: {
       ...rest,
       priceCents: eurToCents(priceEur),
+      stockApplied: parsed.data.stockApplied && materials.length > 0,
       materials,
     },
     ...(notices.length > 0 ? { warning: notices.join("; ") } : {}),
@@ -339,6 +355,8 @@ const materialFormSchema = z.object({
   stock: z.coerce
     .number({ error: "Stock inválido" })
     .min(0, "El stock no puede ser negativo"),
+  skeinGrams: z.union([z.null(), z.coerce.number({ error: "invalidSkeinGrams" })
+    .int("invalidSkeinGrams").min(1, "invalidSkeinGrams").max(100000, "invalidSkeinGrams")]),
   location: z.string().nullable(),
   link: z.union([z.null(), z.url("El enlace no es una URL válida")]),
   brand: z.string().nullable(),
@@ -360,6 +378,7 @@ export function parseMaterialForm(
     category: str(formData.get("category")),
     priceEur: str(formData.get("priceEur")) || "0",
     stock: str(formData.get("stock")) || "0",
+    skeinGrams: opt(formData.get("skeinGrams")),
     location: optId(formData.get("location")),
     link: opt(formData.get("link")),
     brand: opt(formData.get("brand")),
@@ -513,7 +532,6 @@ const settingsFormSchema = z.object({
   // Umbral de stock bajo (0 desactiva el aviso del dashboard).
   lowStockThreshold: z.coerce
     .number({ error: "Umbral inválido" })
-    .int("Debe ser un número entero")
     .min(0, "No puede ser negativo")
     .catch(1),
   aiProvider: aiProviderSchema,
@@ -535,7 +553,7 @@ export function parseSettingsForm(
     galleryEnabled: checkbox(formData.get("galleryEnabled")),
     defaultAccent: str(formData.get("defaultAccent")),
     locations: parseLocationsJson(str(formData.get("locations"))),
-    lowStockThreshold: str(formData.get("lowStockThreshold")),
+    lowStockThreshold: str(formData.get("lowStockThreshold")) || "1",
     aiProvider: str(formData.get("aiProvider")),
     aiModel: opt(formData.get("aiModel")),
     apiKey: optPassword(formData.get("apiKey")),

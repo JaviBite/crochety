@@ -8,16 +8,19 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Link } from "@/i18n/navigation";
 import { formatCents } from "@/lib/money";
+import { getLowStockThreshold } from "@/lib/settings";
+import { StockBadge } from "@/components/dashboard/stock-badge";
 import { prisma } from "@/lib/prisma";
 
 const BASE_PATH = "/dashboard/materiales";
 
 export default async function MaterialDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [t, tCategory, locale, material] = await Promise.all([
+  const [t, tCategory, locale, threshold, material] = await Promise.all([
     getTranslations("Materials"),
     getTranslations("MaterialCategory"),
     getLocale(),
+    getLowStockThreshold(),
     prisma.material.findUnique({
       where: { id },
       include: { tags: { select: { name: true }, orderBy: { name: "asc" } } },
@@ -38,6 +41,7 @@ export default async function MaterialDetailPage({ params }: { params: Promise<{
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="h1-display">{material.name}</h1>
             <Badge variant="secondary">{tCategory(material.category)}</Badge>
+            <StockBadge stock={material.stock} threshold={threshold} />
           </div>
           <p className="text-muted-foreground">{t("inStock", { count: material.stock })} · {formatCents(material.priceCents, locale)}</p>
         </div>
@@ -72,6 +76,12 @@ export default async function MaterialDetailPage({ params }: { params: Promise<{
                 <p className="text-xs font-medium uppercase tracking-wide text-foreground">{t("fieldLocation")}</p>
                 <p>{material.location ?? "—"}</p>
               </div>
+              {material.skeinGrams && (
+                <div>
+                  <p className="text-xs font-medium uppercase tracking-wide text-foreground">{t("fieldSkeinGrams")}</p>
+                  <p>{material.skeinGrams} g</p>
+                </div>
+              )}
             </div>
             {material.link && (
               <a href={material.link} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-2 text-foreground hover:underline">

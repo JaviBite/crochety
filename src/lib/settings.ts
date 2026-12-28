@@ -167,7 +167,7 @@ export async function getMaterialLocations(): Promise<string[]> {
 /** Umbral de stock bajo (Setting `lowStockThreshold`); 0 desactiva el aviso. */
 export async function getLowStockThreshold(): Promise<number> {
   const raw = await getSetting("lowStockThreshold");
-  const value = raw == null ? Number.NaN : Number.parseInt(raw, 10);
+  const value = raw == null ? Number.NaN : Number(raw);
   return Number.isFinite(value) && value >= 0 ? value : 1;
 }
 

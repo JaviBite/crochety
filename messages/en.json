@@ -65,9 +65,9 @@
     "statusCountsTitle": "Orders by status",
     "statusCountsHint": "Click to see the filtered list",
     "lowStockTitle": "Low stock",
-    "lowStockHint": "Materials with ≤ {count} units",
+    "lowStockHint": "Up to {count, number} units left",
     "lowStockEmpty": "Inventory is well stocked",
-    "lowStockSeeAll": "View materials"
+    "lowStockSeeAll": "View all low stock"
   },
   "Profile": {
     "title": "My profile",
@@ -145,7 +145,7 @@
     "clearApiKey": "Forget the stored key",
     "saved": "Settings saved",
     "fieldLowStockThreshold": "Low stock threshold",
-    "lowStockThresholdHint": "Materials with stock ≤ this value are flagged on the dashboard. 0 disables the notice."
+    "lowStockThresholdHint": "Show alerts at or below this number of units. For example, 0.25 for a quarter of a skein. Use 0 to turn off alerts."
   },
   "Forms": {
     "save": "Save",
@@ -252,7 +252,7 @@
     "applySuggested": "Apply",
     "estimatePrice": "Estimate price with AI",
     "estimating": "Estimating…",
-    "estimateHint": "Enter the order name. When you request an estimate, the AI receives the name, quantity, pattern titles and total material cost.",
+    "estimateHint": "AI estimates time from the order name, quantity, pattern titles and total material cost. Hobby prices use €4/hour and include materials.",
     "estimatedPrice": "AI estimate · {price}",
     "estimateUnavailable": "Could not estimate the price. Check the order and AI settings or use the calculator.",
     "estimateUnauthorized": "Sign in to estimate the price.",
@@ -273,7 +273,33 @@
     "sortPriceDesc": "Price (highest first)",
     "sortPriceAsc": "Price (lowest first)",
     "detailTitle": "Details",
-    "materialsWarning": "Check {count} line(s): unpicked material or invalid quantity will be adjusted on save."
+    "materialsWarning": "{count, plural, one {One row has no material and will be skipped.} other {# rows have no material and will be skipped.}}",
+    "invalidMaterials": "Check material amounts before saving.",
+    "effort": "{minutes} min per item × {quantity} · {rate}/h",
+    "knownCost": "Includes {cost} in materials.",
+    "assumedCost": "No cost recorded. Assumes {cost} in materials.",
+    "priceBand": "{kind, select, keychain {Around €5 per simple keychain.} plush {Typical range of €10–20 per plush toy.} complex {Extra work can bring the price above €20.} other {Suggested hobby price.}}",
+    "usedPercent": "Use per order",
+    "useUnit": "Usage unit",
+    "skeins": "Skeins",
+    "skeinSize": "100% = one {grams} g skein",
+    "assumedSkein": "Assumed weight",
+    "skeinPercent": "{percent}% of a skein",
+    "estimateUsage": "Estimate yarn with AI",
+    "usageHint": "AI receives the order name and quantity, yarn details and a pattern summary. You can edit each percentage, including values over 100%.",
+    "usageSuggestion": "Estimated yarn for the whole order",
+    "applyUsage": "Apply percentages",
+    "usageUnauthorized": "Sign in to estimate yarn usage.",
+    "usageUnavailable": "Could not estimate yarn usage. Enter it manually or try again.",
+    "applyStock": "Deduct from inventory on save",
+    "stockHint": "Editing adjusts only the difference. Removing a material or deleting the order restores the units.",
+    "stockRecorded": "Usage deducted from inventory",
+    "restoreStock": "Saving will restore the previously deducted amounts.",
+    "remaining": "{amount} would remain",
+    "stockShortage": "Short by {amount}",
+    "insufficientStock": "Not enough {name} in stock. Check the amount or save without deducting it.",
+    "stockConflict": "The order or inventory changed. Reload the page and try again.",
+    "missingOrder": "This order no longer exists."
   },
   "Expenses": {
     "title": "Expenses",
@@ -372,7 +398,14 @@
     "colorHint": "Detected from the photo on upload; tweak it if needed.",
     "colorEyedropper": "Click the image to pick a color",
     "fieldPhoto": "Photo",
-    "inStock": "{count} in stock"
+    "inStock": "{count, number} in stock",
+    "lowStock": "Low stock",
+    "outOfStock": "Out of stock",
+    "lowStockFilter": "Low stock ({count})",
+    "showAllStock": "Show all stock",
+    "fieldSkeinGrams": "Skein weight (g)",
+    "invalidSkeinGrams": "Enter a valid weight in whole grams.",
+    "skeinHint": "If left blank, AI assumes 100 g per skein."
   },
   "Patterns": {
     "title": "Patterns",

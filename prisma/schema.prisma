@@ -54,6 +54,7 @@ model Order {
   completedAt  DateTime?
   isPublic     Boolean         @default(false) // publicar en el portfolio público
   photos       OrderPhoto[]
+  stockApplied Boolean         @default(false) // consumo confirmado en el inventario
   materials    OrderMaterial[]
 }
 
@@ -100,6 +101,7 @@ model Material {
   link       String?
   priceCents Int             @default(0)
   stock      Float           @default(0)
+  skeinGrams Int?            // gramos de un ovillo completo
   location   String? // ubicación física
   category   String // LANA | OJOS | RELLENO | HERRAMIENTAS | OTRO
   colorHex   String? // color dominante extraído de la foto, validado por el usuario

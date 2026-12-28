@@ -1,10 +1,11 @@
 import { getTranslations } from "next-intl/server";
+import { getLowStockThreshold } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { OrderForm } from "../order-form";
 
 export default async function NewOrderPage() {
   const t = await getTranslations("Orders");
-  const [users, patterns, materials, customers] = await Promise.all([
+  const [users, patterns, materials, customers, threshold] = await Promise.all([
     prisma.user.findMany({
       select: { id: true, name: true },
       orderBy: { createdAt: "asc" },
@@ -14,7 +15,10 @@ export default async function NewOrderPage() {
       orderBy: { title: "asc" },
     }),
     prisma.material.findMany({
-      select: { id: true, name: true, priceCents: true },
+      select: {
+        id: true, name: true, priceCents: true, category: true, stock: true,
+        location: true, skeinGrams: true,
+      },
       orderBy: { name: "asc" },
     }),
     prisma.order.findMany({
@@ -23,6 +27,7 @@ export default async function NewOrderPage() {
       select: { customer: true },
       orderBy: { customer: "asc" },
     }),
+    getLowStockThreshold(),
   ]);
 
   return (
@@ -35,6 +40,7 @@ export default async function NewOrderPage() {
         users={users}
         patterns={patterns}
         materials={materials}
+        threshold={threshold}
         customers={customers.map((order) => order.customer!)}
       />
     </div>

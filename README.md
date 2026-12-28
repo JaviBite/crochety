@@ -48,12 +48,34 @@ Un pedido permite combinar varios patrones con una persona por línea. El precio
 y el cobro son únicos por pedido. Si se deja el cobrador por defecto se usa la
 persona de la primera línea. El filtro por responsable incluye todas las líneas.
 
-La estimación opcional con IA usa el nombre del pedido, cantidad, títulos de
-patrones y coste conjunto de materiales. Revisa el resultado y pulsa «Aplicar»
-si quieres usarlo. La calculadora por multiplicador funciona sin IA.
+La IA estima el tiempo a partir del nombre, cantidad, títulos de patrones y
+coste conjunto de materiales. El cálculo usa 4 €/h y redondea a 0,50 €. La
+referencia por pieza incluye materiales y ronda los 5 € para un llavero sencillo
+y los 10–20 € para un peluche. Los trabajos complejos pueden superar ese rango.
+Si el coste registrado supera la referencia, se cubre como mínimo ese coste.
+El precio se cambia al pulsar «Aplicar». La calculadora manual sigue disponible.
 
 En los patrones subidos como imágenes, «Ver imágenes» abre el original página
 a página, tanto desde el listado como desde el detalle.
+
+## Lanas e inventario
+
+Al dar de alta un material, su ubicación inicial es el nombre de quien lo sube.
+Puedes cambiarla o dejarla vacía. En Ajustes puedes configurar el umbral de
+stock bajo. Por ejemplo, 0,25 avisa al quedar un cuarto de ovillo. Con 0 se
+desactivan los avisos. El panel enlaza al inventario filtrado.
+
+En un pedido, añade una línea por lana y escribe el consumo **total del pedido**
+en porcentaje de un ovillo o en ovillos. Por ejemplo, 125 % equivale a 1,25
+ovillos. «Estimar consumo con IA» usa el nombre y la cantidad del pedido,
+los datos de las lanas y un resumen de los patrones para proponer gramos por
+lana. La conversión usa el peso registrado o 100 g si se desconoce. Puedes
+aplicar la propuesta y corregirla antes de guardar.
+
+«Descontar del inventario al guardar» es opcional e independiente del estado
+del pedido. Al editar se ajusta solo la diferencia. Al desmarcarlo o borrar
+el pedido se devuelven las cantidades. Los pedidos anteriores conservan sus
+cantidades sin descontarlas de nuevo.
 
 ## Despliegue
 

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { getLowStockThreshold } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { OrderForm } from "../../order-form";
 
@@ -9,7 +10,7 @@ export default async function EditOrderPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [t, order, users, patterns, materials, customers] = await Promise.all([
+  const [t, order, users, patterns, materials, customers, threshold] = await Promise.all([
     getTranslations("Orders"),
     prisma.order.findUnique({
       where: { id },
@@ -31,7 +32,10 @@ export default async function EditOrderPage({
       orderBy: { title: "asc" },
     }),
     prisma.material.findMany({
-      select: { id: true, name: true, priceCents: true },
+      select: {
+        id: true, name: true, priceCents: true, category: true, stock: true,
+        location: true, skeinGrams: true,
+      },
       orderBy: { name: "asc" },
     }),
     prisma.order.findMany({
@@ -40,6 +44,7 @@ export default async function EditOrderPage({
       select: { customer: true },
       orderBy: { customer: "asc" },
     }),
+    getLowStockThreshold(),
   ]);
 
   if (!order) notFound();
@@ -54,6 +59,7 @@ export default async function EditOrderPage({
         users={users}
         patterns={patterns}
         materials={materials}
+        threshold={threshold}
         customers={customers.map((row) => row.customer!)}
         order={{
           id: order.id,
@@ -71,6 +77,7 @@ export default async function EditOrderPage({
           isPublic: order.isPublic,
           coverPhotoPath: order.photos[0]?.path ?? null,
           materials: order.materials,
+          stockApplied: order.stockApplied,
         }}
       />
     </div>

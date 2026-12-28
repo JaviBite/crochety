@@ -172,7 +172,7 @@ export function SettingsForm({ snapshot }: { snapshot: SettingsSnapshot }) {
               name="lowStockThreshold"
               type="number"
               min={0}
-              step={1}
+              step="0.01"
               defaultValue={snapshot.lowStockThreshold}
             />
             <p className="text-xs text-muted-foreground">

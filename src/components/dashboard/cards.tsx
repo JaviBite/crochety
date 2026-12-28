@@ -2,6 +2,7 @@ import { BookOpen, Boxes, ExternalLink, FileDown, FileText, MapPin, Package, Scr
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { AssetImage, } from "@/components/asset-image";
 import { PatternImages } from "@/components/dashboard/pattern-images";
+import { StockBadge } from "@/components/dashboard/stock-badge";
 import { RowActions } from "@/components/dashboard/row-actions";
 import { StatusBadge } from "@/components/dashboard/status-badge";
 import { OrderStatusSelect } from "@/components/dashboard/order-status-select";
@@ -229,10 +230,12 @@ const MATERIALS_PATH = "/dashboard/materiales";
 
 export async function MaterialCard({
   material,
+  threshold,
   deleteAction,
   locale,
 }: {
   material: MaterialCardData;
+  threshold: number;
   deleteAction: () => Promise<DeleteResult>;
   locale: string;
 }) {
@@ -285,11 +288,12 @@ export async function MaterialCard({
           )}
           <span className="line-clamp-2">{material.name}</span>
         </Link>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="tabular-nums">
             {t("inStock", { count: material.stock })} ·{" "}
             {formatCents(material.priceCents, locale)}
           </span>
+          <StockBadge stock={material.stock} threshold={threshold} />
           {material.link && (
             <MaterialLinkBadge href={material.link} label={t("fieldLink")} />
           )}

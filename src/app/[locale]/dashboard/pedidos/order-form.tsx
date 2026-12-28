@@ -52,6 +52,7 @@ export type OrderFormValues = {
   isPublic: boolean;
   coverPhotoPath: string | null;
   materials: OrderMaterialLine[];
+  stockApplied: boolean;
 };
 
 export function OrderForm({
@@ -60,6 +61,7 @@ export function OrderForm({
   materials,
   order,
   customers = [],
+  threshold,
 }: {
   users: Option[];
   patterns: PatternOption[];
@@ -67,6 +69,7 @@ export function OrderForm({
   order?: OrderFormValues;
   /** Clientes ya asignados en otros pedidos, para el datalist. */
   customers?: string[];
+  threshold: number;
 }) {
   const t = useTranslations("Orders");
   const tForms = useTranslations("Forms");
@@ -243,6 +246,9 @@ export function OrderForm({
       <OrderMaterialsField
         materials={materials}
         initialLines={order?.materials}
+        initialApplied={order?.stockApplied ?? false}
+        threshold={threshold}
+        patternIds={lines.flatMap((line) => line.patternId ? [line.patternId] : [])}
         estimateInput={{
           name,
           quantity: Number(quantity),
@@ -285,7 +291,8 @@ export function OrderForm({
 
       {state?.error && (
         <p role="alert" className="text-sm text-destructive">
-          {state.error === "invalidAssignments" ? t("invalidAssignments") : state.error}
+          {state.error === "invalidAssignments" || state.error === "invalidMaterials"
+            ? t(state.error) : state.error}
         </p>
       )}
 

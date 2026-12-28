@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import type { EstimateInput } from "@/lib/ai/estimate-order";
 import { centsToEur, formatCents } from "@/lib/money";
+import { HOBBY_RATE_CENTS } from "@/lib/pricing";
 import { estimateOrderAction } from "./estimate-action";
 
 export function PriceEstimate({ input, onApply }: {
@@ -44,7 +45,16 @@ export function PriceEstimate({ input, onApply }: {
               {t("applySuggested")}
             </Button>
           </div>
-          <p>{result.reason}</p>
+          <p>
+            {t("effort", {
+              minutes: result.minutesPerUnit,
+              rate: formatCents(HOBBY_RATE_CENTS, locale),
+              quantity: input.quantity,
+            })}
+          </p>
+          <p>{t(input.costCents ? "knownCost" : "assumedCost", {
+            cost: formatCents(result.materials, locale),
+          })} {t("priceBand", { kind: result.kind })}</p>
         </div>
       ))}
     </div>

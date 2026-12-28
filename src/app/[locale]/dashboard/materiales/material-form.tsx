@@ -32,6 +32,7 @@ export type MaterialFormValues = {
   category: string;
   priceCents: number;
   stock: number;
+  skeinGrams: number | null;
   location: string | null;
   link: string | null;
   brand: string | null;
@@ -46,12 +47,14 @@ export function MaterialForm({
   material,
   suggestions = [],
   locations = [],
+  defaultLocation,
   brands = [],
 }: {
   material?: MaterialFormValues;
   suggestions?: string[];
   /** Ubicaciones gestionadas en Ajustes (Setting `locations`). */
   locations?: string[];
+  defaultLocation?: string | null;
   /** Marcas ya usadas en otros materiales, para el datalist. */
   brands?: string[];
 }) {
@@ -66,9 +69,10 @@ export function MaterialForm({
   // Selects con conjunto cerrado + valor histórico: si el material guardado
   // tiene un valor que ya no está en la lista, se ofrece como opción extra
   // para que no se pierda al editar.
+  const location = material ? material.location : defaultLocation;
   const locationOptions: string[] = [...locations];
-  if (material?.location && !locationOptions.includes(material.location)) {
-    locationOptions.unshift(material.location);
+  if (location && !locationOptions.includes(location)) {
+    locationOptions.unshift(location);
   }
   const fiberOptions: string[] = [...YARN_FIBERS];
   if (material?.fiberType && !fiberOptions.includes(material.fiberType)) {
@@ -156,7 +160,7 @@ export function MaterialForm({
             name="stock"
             type="number"
             min={0}
-            step="0.1"
+            step="any"
             defaultValue={material?.stock ?? 0}
           />
         </div>
@@ -165,7 +169,7 @@ export function MaterialForm({
             {t("fieldLocation")}{" "}
             <span className="text-muted-foreground">({tForms("optional")})</span>
           </Label>
-          {renderOptionalSelect("location", "location", locationOptions, material?.location, (value) => {
+          {renderOptionalSelect("location", "location", locationOptions, location, (value) => {
             void addMaterialLocation(value).then((result) => {
               if (result?.error) console.error("[locations]", result.error);
             });
@@ -191,7 +195,13 @@ export function MaterialForm({
         <legend className="px-1 text-sm font-medium text-muted-foreground">
           {t("yarnSection")}
         </legend>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label htmlFor="skeinGrams">{t("fieldSkeinGrams")}</Label>
+            <Input id="skeinGrams" name="skeinGrams" type="number" step={1} min={1}
+              max={100000} defaultValue={material?.skeinGrams ?? ""} placeholder="100" />
+            <p className="text-xs text-muted-foreground">{t("skeinHint")}</p>
+          </div>
           <div className="space-y-2">
             <Label htmlFor="brand">{t("fieldBrand")}</Label>
             <ComboboxField
@@ -237,7 +247,7 @@ export function MaterialForm({
 
       {state?.error && (
         <p role="alert" className="text-sm text-destructive">
-          {state.error}
+          {state.error === "invalidSkeinGrams" ? t("invalidSkeinGrams") : state.error}
         </p>
       )}
 
